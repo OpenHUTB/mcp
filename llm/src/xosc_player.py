@@ -1534,6 +1534,32 @@ def play(world: carla.World, scenario: XoscScenario,
                 continue
             actor = world.try_spawn_actor(bp, tf)
             if actor is None:
+                # 自建 xodr 世界里可能残留旧地图静态几何，固定 s 正好落在
+                # 障碍物内。沿车道前后挪几米重试，避免整条场景布景失败。
+                for off in (6.0, -6.0, 12.0, -12.0, 18.0, -18.0):
+                    tf2 = None
+                    try:
+                        if ent.position_kind == "world":
+                            rad = math.radians(ent.h)
+                            tf2 = carla.Transform(
+                                carla.Location(x=ent.x + math.cos(rad) * off,
+                                               y=ent.y + math.sin(rad) * off,
+                                               z=max(ent.z, 0.0) + 0.3),
+                                carla.Rotation(yaw=ent.h))
+                        else:
+                            wp2 = _lane_waypoint(world, ent.road_id, ent.lane_id,
+                                                 ent.lane_s + off)
+                            if wp2 is None:
+                                continue
+                            loc2 = _apply_lane_offset(wp2, ent.lane_offset)
+                            tf2 = carla.Transform(loc2 + carla.Location(z=0.35),
+                                                  wp2.transform.rotation)
+                    except Exception:
+                        continue
+                    actor = world.try_spawn_actor(bp, tf2)
+                    if actor:
+                        break
+            if actor is None:
                 errors.append("%s 生成点被占用" % ent.name)
                 continue
             actors[ent.name] = actor

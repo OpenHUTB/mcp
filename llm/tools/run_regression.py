@@ -415,7 +415,9 @@ def carla_checks(names, duration: float, host: str, port: int) -> int:
     out = os.path.join(tempfile.gettempdir(), "xosc_regression")
     os.makedirs(out, exist_ok=True)
     xodr_path = os.path.join(out, "straight.xodr")
-    write("straight", xodr_path)
+    # 三车道 + 400m：dense_lane_change 需要 lane -3，oncoming_intrusion 的
+    # 实体 s 最大到 269m，200m 直路会被截断到同一端点造成重叠。
+    write("wide_straight", xodr_path, {"length": 400.0})
 
     client = CR.connect(host, port)
     world = CR.load_xodr_world(client, xodr_path)

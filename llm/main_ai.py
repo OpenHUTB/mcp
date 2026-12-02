@@ -123,12 +123,23 @@ class CarlaClient:
             if getattr(self, '_tm_used', False):
                 app_logger.error("❌ 本会话已使用过自动驾驶(Traffic Manager)，运行时切图会崩掉服务进程。请用目标地图重新启动CARLA后再连接")
                 return False
-            # 大地图加载常超过10s，临时调高超时时间
-            self.client.set_timeout(90)
-            self.world = self.client.load_world(map_url(map_name))
+            # 大地图首次加载要下载 Nav/TM 资源，90s 不够，给 180s 并重试一次
+            last = None
+            for attempt in range(2):
+                try:
+                    self.client.set_timeout(180)
+                    self.world = self.client.load_world(map_url(map_name))
+                    last = None
+                    break
+                except Exception as e:
+                    last = e
+                    app_logger.warning(f"⚠️ 地图加载第{attempt + 1}次失败: {e}")
+                    time.sleep(5)
+            self.client.set_timeout(10)
+            if last is not None:
+                raise last
             if is_hutb():
                 mark_carla_mode(self.client, want)
-            self.client.set_timeout(10)
             app_logger.info(f"✅ 地图加载成功: {map_name}")
             return True
         except Exception as e:
@@ -510,7 +521,8 @@ class CarlaClient:
         
         prop_blueprints = {
             'cone': 'static.prop.constructioncone',
-            'barrier': 'static.prop.barrier',
+            # HUTB/CARLA 资产名是 streetbarrier，旧值 static.prop.barrier 不存在
+            'barrier': 'static.prop.streetbarrier',
             'warning': 'static.prop.trafficwarning',
             'construction': 'static.prop.constructioncone',  # 回退到施工锥
         }
@@ -786,6 +798,21 @@ class CarlaClient:
                            '0034', '0035', '0036', '0037', '0038', '0039', '0040', '0041', 
                            '0042', '0043', '0044', '0045', '0046', '0047']
             }
+
+            # 类型别名归一化；未知类型不再静默回退成普通成人
+            aliases = {
+                '行人': 'pedestrian', '成人': 'pedestrian', '成年人': 'pedestrian',
+                '儿童': 'child', '小孩': 'child', '孩子': 'child',
+                '老人': 'elderly', '老年人': 'elderly', '长者': 'elderly',
+                '警察': 'police', '商务': 'business', '商务人士': 'business',
+                '慢跑': 'jogger', '跑步': 'jogger', '慢跑者': 'jogger',
+            }
+            key = str(pedestrian_type).strip().lower()
+            key = aliases.get(key, key)
+            if key not in pedestrian_blueprint_map:
+                app_logger.warning(f"⚠️ 不支持的行人类型: {pedestrian_type}，可用: {sorted(pedestrian_blueprint_map)}")
+                return []
+            pedestrian_type = key
             
             # 根据行人类型设置默认速度
             if speed is None:
@@ -1401,11 +1428,23 @@ class CarlaClient:
                     f"请改用启动参数加载 {map_name} 启动CARLA，并重启网页服务后再试")
                 return False
             app_logger.info(f"🗺️ [场景] 干净会话内加载地图 {map_name} (当前: {current})")
-            self.client.set_timeout(90)
-            self.world = self.client.load_world(map_url(map_name))
+            # 首次加载要下载 Nav/TM，给 180s 并重试一次
+            last = None
+            for attempt in range(2):
+                try:
+                    self.client.set_timeout(180)
+                    self.world = self.client.load_world(map_url(map_name))
+                    last = None
+                    break
+                except Exception as e:
+                    last = e
+                    app_logger.warning(f"⚠️ [场景] 地图加载第{attempt + 1}次失败: {e}")
+                    time.sleep(5)
+            self.client.set_timeout(10)
+            if last is not None:
+                raise last
             if is_hutb():
                 mark_carla_mode(self.client, want)
-            self.client.set_timeout(10)
             app_logger.info(f"✅ 地图加载成功: {map_name}")
             return True
         except Exception as e:
@@ -1993,10 +2032,17 @@ class CarlaClient:
         for info in junctions:
             if info["arm_count"] > 6:
                 continue
-            arm_road_ids = {a.road_id for a in info["arms"]}
-            reached = self._follow_lane_all(info["arms"][0], step=10.0, max_hops=35)
-            # 从一条臂出发能到达另外>=2条臂 → 绕圈回环 = 环岛
-            if len([r for r in reached if r in arm_road_ids]) >= 3:
+            # 环岛判定：从一条进口臂沿车道前进，轨迹应经过另外 >=2 条进口臂
+            # 附近。旧实现用 road_id 相交判断，但环岛的出口路段 road_id 与
+            # 进口路段不同（OpenDRIVE 单向路），导致 Town05 环岛被漏检。
+            reached = self._follow_lane_all(info["arms"][0], step=10.0, max_hops=45)
+            positions = [wp.transform.location for wp in reached.values()]
+            near_arms = 0
+            for arm in info["arms"][1:]:
+                arm_loc = arm.transform.location
+                if any(p.distance(arm_loc) < 15.0 for p in positions):
+                    near_arms += 1
+            if near_arms >= 2:
                 candidates.append(info)
         if candidates:
             if anchor_loc is not None:
@@ -4504,7 +4550,14 @@ async def spawn_pedestrian_impl(query: str, count: int = 1, speed: float = None,
         return "❌ 未连接到CARLA服务器，请先使用'连接CARLA服务器'命令进行连接"
 
     count = int(count)  # ← 强制转int
-    
+
+    # 没有对应资产的查询直接说明原因，不静默退化成成人
+    q = str(query).strip().lower()
+    if q in ("婴儿", "婴幼儿", "宝宝", "infant", "baby"):
+        return "❌ 当前资产库没有婴幼儿行人模型，无法生成婴儿"
+    if q in ("狗", "猫", "动物", "dog", "cat", "animal"):
+        return "❌ 当前资产库没有动物模型，无法生成动物"
+
     pedestrians = await carla_client.spawn_pedestrians(query, count=count, speed=speed)
     if pedestrians:
         speed_info = f"，速度: {speed} m/s" if speed is not None else ""
@@ -10418,6 +10471,65 @@ def get_web_interface():
                 <button class="qbtn" onclick="runQuickTool('scenario_low_overlap', {}, this)">📐 低重叠率目标</button>
                 <button class="qbtn" onclick="runQuickTool('scenario_wrong_way', {}, this)">↩️ 逆行</button>
                 <button class="qbtn" onclick="runQuickTool('scenario_unprotected_turn', {}, this)">🚗 无保护转弯</button>
+            </div>
+        </div>
+
+        <div class="week-group">
+            <div class="week-label"><span style="color:#14b8a6;">📋 表格场景补充（逐个点）</span></div>
+            <div class="quick-btns">
+                <!-- 成人五姿态 -->
+                <button class="qbtn" onclick="runQuickTool('spawn_pedestrian_pose', {pedestrian_type: 'pedestrian', pose: 'stand'}, this)">🧍 成人-站立</button>
+                <button class="qbtn" onclick="runQuickTool('spawn_pedestrian_pose', {pedestrian_type: 'pedestrian', pose: 'walk'}, this)">🚶 成人-行走</button>
+                <button class="qbtn" onclick="runQuickTool('spawn_pedestrian_pose', {pedestrian_type: 'pedestrian', pose: 'crouch'}, this)">🧎 成人-蹲下</button>
+                <button class="qbtn" onclick="runQuickTool('spawn_pedestrian_pose', {pedestrian_type: 'pedestrian', pose: 'lie'}, this)">🛌 成人-躺下</button>
+                <button class="qbtn" onclick="runQuickTool('spawn_pedestrian_pose', {pedestrian_type: 'pedestrian', pose: 'umbrella'}, this)">☂️ 成人-打伞</button>
+                <!-- 儿童其余姿态 -->
+                <button class="qbtn" onclick="runQuickTool('spawn_pedestrian_pose', {pedestrian_type: 'child', pose: 'stand'}, this)">🧒 儿童-站立</button>
+                <button class="qbtn" onclick="runQuickTool('spawn_pedestrian_pose', {pedestrian_type: 'child', pose: 'crouch'}, this)">🧒 儿童-蹲下</button>
+                <button class="qbtn" onclick="runQuickTool('spawn_pedestrian_pose', {pedestrian_type: 'child', pose: 'lie'}, this)">🧒 儿童-躺下</button>
+                <button class="qbtn" onclick="runQuickTool('spawn_pedestrian_pose', {pedestrian_type: 'child', pose: 'umbrella'}, this)">🧒 儿童-打伞</button>
+                <!-- 预期无模型项 -->
+                <button class="qbtn" onclick="runQuickTool('spawn_pedestrian', {query: '婴儿'}, this)">👶 婴幼儿（预期无模型）</button>
+                <button class="qbtn" onclick="runQuickTool('spawn_pedestrian', {query: '狗'}, this)">🐕 动物-狗（预期无模型）</button>
+                <button class="qbtn" onclick="runQuickTool('scenario_officer', {element: 'stroller'}, this)">🍼 婴儿车（预期无蓝图）</button>
+                <button class="qbtn" onclick="runQuickTool('scenario_officer', {element: 'wheelchair'}, this)">♿ 轮椅</button>
+                <!-- 两轮车 / 特殊车辆 -->
+                <button class="qbtn" onclick="runQuickTool('scenario_two_wheeler', {vehicle_type: 'motorcycle', state: 'stand'}, this)">🏍️ 摩托-站立</button>
+                <button class="qbtn" onclick="runQuickTool('scenario_two_wheeler', {vehicle_type: 'motorcycle', state: 'move'}, this)">🏍️ 摩托-行进</button>
+                <button class="qbtn" onclick="runQuickTool('scenario_two_wheeler', {vehicle_type: 'motorcycle', state: 'fallen'}, this)">🏍️ 摩托-倒地</button>
+                <button class="qbtn" onclick="runQuickTool('scenario_two_wheeler', {vehicle_type: 'tricycle', state: 'stand'}, this)">🛺 三轮车（预期无模型）</button>
+                <button class="qbtn" onclick="runQuickTool('scenario_two_wheeler', {vehicle_type: 'ebike', state: 'move'}, this)">🛵 电动两轮车（预期无模型）</button>
+                <button class="qbtn" onclick="runQuickTool('spawn_special_vehicle', {vehicle_type: 'police'}, this)">🚓 警车</button>
+                <button class="qbtn" onclick="runQuickTool('spawn_special_vehicle', {vehicle_type: 'delivery'}, this)">📦 物流车（预期无蓝图）</button>
+                <button class="qbtn" onclick="runQuickTool('spawn_special_vehicle', {vehicle_type: 'crane'}, this)">🏗️ 吊车（预期无蓝图）</button>
+                <button class="qbtn" onclick="runQuickTool('spawn_special_vehicle', {vehicle_type: 'mixer'}, this)">🚛 搅拌车（预期无蓝图）</button>
+                <button class="qbtn" onclick="runQuickTool('spawn_special_vehicle', {vehicle_type: 'oversize_truck'}, this)">🚚 特殊货车（预期无蓝图）</button>
+                <!-- 道具 / 故障车辆 -->
+                <button class="qbtn" onclick="runQuickTool('spawn_prop', {query: 'cone'}, this)">🚧 锥桶</button>
+                <button class="qbtn" onclick="runQuickTool('spawn_prop', {query: 'warning'}, this)">⚠️ 三角警示牌</button>
+                <button class="qbtn" onclick="runQuickTool('spawn_prop', {query: 'barrier'}, this)">🚧 路障</button>
+                <button class="qbtn" onclick="runQuickTool('spawn_prop', {query: '水马'}, this)">💧 水马（预期不支持）</button>
+                <button class="qbtn" onclick="runQuickTool('spawn_prop', {query: 'busstop'}, this)">🚌 公交站牌</button>
+                <button class="qbtn" onclick="runQuickTool('spawn_prop', {query: 'tollgate'}, this)">💰 收费站（预期无道具）</button>
+                <button class="qbtn" onclick="runQuickTool('spawn_prop', {query: 'service_area'}, this)">🅿️ 服务区（预期无道具）</button>
+                <button class="qbtn" onclick="runQuickTool('spawn_prop', {query: 'parking_gate'}, this)">🎫 收费杆（预期无道具）</button>
+                <button class="qbtn" onclick="runQuickTool('spawn_prop', {query: 'overhead'}, this)">🪧 悬空障碍物（预期无道具）</button>
+                <button class="qbtn" onclick="runQuickTool('spawn_rollover_vehicle', {vehicle_type: 'car', rollover: 'upside'}, this)">🚗💥 汽车仰翻</button>
+                <button class="qbtn" onclick="runQuickTool('spawn_rollover_vehicle', {vehicle_type: 'van', rollover: 'side'}, this)">🚐 货车侧翻</button>
+                <button class="qbtn" onclick="runQuickTool('spawn_rollover_vehicle', {vehicle_type: 'van', rollover: 'upside'}, this)">🚐💥 货车仰翻</button>
+                <!-- 危险行为 -->
+                <button class="qbtn" onclick="runQuickTool('scenario_lead_vehicle', {mode: 'stationary'}, this)">🛑 前车静止</button>
+                <button class="qbtn" onclick="runQuickTool('scenario_crossing_hazard', {crosser: 'vehicle'}, this)">🚗 横穿-机动车</button>
+                <button class="qbtn" onclick="runQuickTool('scenario_crossing_hazard', {crosser: 'bicycle'}, this)">🚲 横穿-自行车</button>
+                <!-- 天气 / 光照 -->
+                <button class="qbtn" onclick="runQuickTool('set_weather', {weather_type: 'rain'}, this)">🌧️ 雨天</button>
+                <button class="qbtn" onclick="runQuickTool('set_weather', {weather_type: 'snow'}, this)">❄️ 雪天</button>
+                <button class="qbtn" onclick="runQuickTool('set_weather', {weather_type: 'fog'}, this)">🌫️ 雾天</button>
+                <button class="qbtn" onclick="runQuickTool('set_lighting', {condition: 'night'}, this)">🌙 夜间</button>
+                <button class="qbtn" onclick="runQuickTool('set_lighting', {condition: 'dawn'}, this)">🌅 清晨</button>
+                <button class="qbtn" onclick="runQuickTool('set_lighting', {condition: 'overcast'}, this)">☁️ 阴天</button>
+                <!-- 隧道（需 Town04） -->
+                <button class="qbtn" onclick="runQuickTool('scenario_tunnel', {map_name: 'Town04'}, this)">🚇 隧道（Town04）</button>
             </div>
         </div>
 

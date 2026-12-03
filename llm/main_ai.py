@@ -520,11 +520,42 @@ class CarlaClient:
             return []
         
         prop_blueprints = {
-            'cone': 'static.prop.constructioncone',
-            # HUTB/CARLA 资产名是 streetbarrier，旧值 static.prop.barrier 不存在
-            'barrier': 'static.prop.streetbarrier',
-            'warning': 'static.prop.trafficwarning',
-            'construction': 'static.prop.constructioncone',  # 回退到施工锥
+            # —— 路面障碍物 ——
+            'cone': 'static.prop.constructioncone',          # 施工锥/路锥
+            'barrier': 'static.prop.streetbarrier',          # 路障/护栏
+            'streetbarrier': 'static.prop.streetbarrier',
+            'water_barrier': 'static.prop.barrel',           # 水马（官方无真水马，用桶近似）
+            'barrel': 'static.prop.barrel',
+            'warning': 'static.prop.trafficwarning',         # 三角警示牌
+            'traffic_warning': 'static.prop.trafficwarning',
+            'construction_sign': 'static.prop.warningconstruction',  # 施工警告牌
+            'warning_construction': 'static.prop.warningconstruction',
+            'accident_sign': 'static.prop.warningaccident',   # 事故警告牌
+            'warning_accident': 'static.prop.warningaccident',
+            # 警示带/拉线（chainbarrier 是链条状障碍物，替代警示带）
+            'chain_barrier': 'static.prop.chainbarrier',
+            'chain': 'static.prop.chainbarrier',
+            'chain_end': 'static.prop.chainbarrierend',
+            # —— 遗落货物 ——
+            'box': 'static.prop.box01',                      # 纸箱
+            'box01': 'static.prop.box01',
+            'box02': 'static.prop.box02',
+            'box03': 'static.prop.box03',
+            'broken_box': 'static.prop.creasedbox01',        # 破损纸箱
+            'plastic_bag': 'static.prop.plasticbag',          # 塑料袋
+            'trash_bag': 'static.prop.trashbag',              # 垃圾袋
+            'haybale': 'static.prop.haybale',                 # 干草捆
+            'iron_plank': 'static.prop.ironplank',            # 铁板
+            # —— 道路施工 ——
+            'container': 'static.prop.container',              # 集装箱（占道/改道）
+            # —— 收费站/岗亭 ——
+            'kiosk': 'static.prop.kiosk_01',                  # 收费岗亭
+            'toll_booth': 'static.prop.kiosk_01',
+            # —— 公交 ——
+            'busstop': 'static.prop.busstop',                 # 公交站牌
+            'bus_stop': 'static.prop.busstop',
+            # —— 其他 ——
+            'foodcart': 'static.prop.foodcart',               # 餐车（静态 prop，非车辆）
         }
         
         blueprint_path = prop_blueprints.get(prop_type.lower(), f'static.prop.{prop_type}')
@@ -3121,7 +3152,187 @@ class CarlaClient:
             "details": desc
         }
 
+    async def scenario_road_construction(self, mode='occupy', map_name=None, anchor_loc=None):
+        """道路施工场景：占用车道 / 改道。
+        mode: 'occupy'=占用部分车道（锥桶+集装箱+施工牌）；'divert'=改道（加警示带引导绕行）。"""
+        if self.world is None:
+            return {"success": False, "error": "未连接到CARLA服务器"}
+        if not await self._ensure_map(map_name):
+            return {"success": False, "error": f"地图加载失败: {map_name}"}
 
+        current_map = self.world.get_map().name.split('/')[-1]
+        waypoints = self.world.get_map().generate_waypoints(20.0)
+        road_wp = None
+        if anchor_loc is not None:
+            road_wp = min(waypoints, key=lambda w: w.transform.location.distance(anchor_loc))
+        else:
+            road_wp = waypoints[0] if waypoints else None
+        if road_wp is None:
+            return {"success": False, "error": "找不到道路"}
+
+        bp_lib = self.world.get_blueprint_library()
+        BLUEPRINTS = {
+            'cone': 'static.prop.constructioncone',
+            'container': 'static.prop.container',
+            'sign': 'static.prop.warningconstruction',
+            'chain': 'static.prop.chainbarrier',
+            'chain_end': 'static.prop.chainbarrierend',
+        }
+
+        spawned = []
+        desc = []
+
+        def _spawn_prop(bp_id, loc, rot=None):
+            bp = bp_lib.find(bp_id)
+            if bp is None:
+                return None
+            t = carla.Transform(loc, rot or carla.Rotation())
+            actor = self.world.try_spawn_actor(bp, t)
+            if actor:
+                self.actors.append(actor)
+                spawned.append(actor)
+            return actor
+
+        fwd = road_wp.transform.rotation.get_forward_vector()
+        right = road_wp.transform.rotation.get_right_vector()
+        base = road_wp.transform.location
+
+        def _offset(fwd_m, right_m):
+            return carla.Location(
+                x=base.x + fwd.x * fwd_m + right.x * right_m,
+                y=base.y + fwd.y * fwd_m + right.y * right_m,
+                z=0.3
+            )
+
+        # 施工警告牌（起点前 5m）
+        sign_loc = _offset(-5.0, 0)
+        sign_loc.z = 1.0
+        sign = _spawn_prop(BLUEPRINTS['sign'], sign_loc,
+                           carla.Rotation(yaw=road_wp.transform.rotation.yaw + 180))
+        if sign:
+            desc.append(f"施工牌 ID={sign.id}")
+
+        # 锥桶沿车道偏右 1.5m 连续摆放
+        cone_count = 10 if mode == 'occupy' else 6
+        for i in range(cone_count):
+            loc = _offset(i * 3.0, 1.5)
+            a = _spawn_prop(BLUEPRINTS['cone'], loc)
+            if a:
+                desc.append(f"锥桶 ID={a.id}")
+
+        if mode == 'occupy':
+            # 中间放集装箱占位
+            c_loc = _offset(7.5, 1.5)
+            c_loc.z = 0.5
+            c = _spawn_prop(BLUEPRINTS['container'], c_loc,
+                            carla.Rotation(yaw=road_wp.transform.rotation.yaw))
+            if c:
+                desc.append(f"集装箱 ID={c.id}（占道）")
+
+        elif mode == 'divert':
+            # 警示带从偏右 1.5m 渐变到偏左 2m（引导绕行）
+            for i in range(4):
+                fwd_m = 2.0 + i * 2.5
+                right_m = 1.5 - (i / 3.0) * 3.5
+                loc = _offset(fwd_m, right_m)
+                loc.z = 0.5
+                a = _spawn_prop(BLUEPRINTS['chain'], loc,
+                                carla.Rotation(yaw=road_wp.transform.rotation.yaw + 90))
+                if a:
+                    desc.append(f"警示带 ID={a.id}")
+            end_loc = _offset(12.0, -2.0)
+            end_loc.z = 0.5
+            e = _spawn_prop(BLUEPRINTS['chain_end'], end_loc,
+                            carla.Rotation(yaw=road_wp.transform.rotation.yaw + 90))
+            if e:
+                desc.append(f"警示带端点 ID={e.id}")
+
+        self._set_spectator_overhead(base, height=35.0)
+        if not spawned:
+            return {"success": False, "scenario": "道路施工", "error": "施工道具全部生成失败"}
+        return {
+            "success": True,
+            "scenario": f"道路施工（{'占用车道' if mode == 'occupy' else '改道绕行'}）",
+            "map": current_map,
+            "mode": mode,
+            "spawned_count": len(spawned),
+            "details": desc
+        }
+
+    async def scenario_toll_station(self, map_name=None, anchor_loc=None):
+        """收费站场景（近似）：放收费岗亭 + 链条栏杆。官方 CARLA 无真收费杆，用 chainbarrier 替代。"""
+        if self.world is None:
+            return {"success": False, "error": "未连接到CARLA服务器"}
+        if not await self._ensure_map(map_name):
+            return {"success": False, "error": f"地图加载失败: {map_name}"}
+
+        current_map = self.world.get_map().name.split('/')[-1]
+        waypoints = self.world.get_map().generate_waypoints(20.0)
+        road_wp = None
+        if anchor_loc is not None:
+            road_wp = min(waypoints, key=lambda w: w.transform.location.distance(anchor_loc))
+        else:
+            road_wp = waypoints[0] if waypoints else None
+        if road_wp is None:
+            return {"success": False, "error": "找不到道路"}
+
+        bp_lib = self.world.get_blueprint_library()
+        spawned = []
+        desc = []
+
+        def _spawn_prop(bp_id, loc, rot=None):
+            bp = bp_lib.find(bp_id)
+            if bp is None:
+                return None
+            t = carla.Transform(loc, rot or carla.Rotation())
+            actor = self.world.try_spawn_actor(bp, t)
+            if actor:
+                self.actors.append(actor)
+                spawned.append(actor)
+            return actor
+
+        fwd = road_wp.transform.rotation.get_forward_vector()
+        right = road_wp.transform.rotation.get_right_vector()
+        base = road_wp.transform.location
+        yaw = road_wp.transform.rotation.yaw
+
+        def _offset(fwd_m, right_m, z=0.3):
+            return carla.Location(
+                x=base.x + fwd.x * fwd_m + right.x * right_m,
+                y=base.y + fwd.y * fwd_m + right.y * right_m,
+                z=z
+            )
+
+        # 收费岗亭（路边）
+        kiosk = _spawn_prop('static.prop.kiosk_01', _offset(0, 4.0, 0.5), carla.Rotation(yaw=yaw))
+        if kiosk:
+            desc.append(f"收费岗亭 ID={kiosk.id}")
+
+        # 链条栏杆（模拟收费杆，沿 right 方向铺）
+        for i in range(3):
+            loc = _offset(0, 1.0 + i * 1.2, 0.5)
+            a = _spawn_prop('static.prop.chainbarrier', loc, carla.Rotation(yaw=yaw + 90))
+            if a:
+                desc.append(f"收费栏杆 ID={a.id}")
+
+        # 减速提示锥（前方 6m 到 0m）
+        for i in range(4):
+            loc = _offset(-6.0 + i * 2.0, 0.5, 0.3)
+            a = _spawn_prop('static.prop.constructioncone', loc)
+            if a:
+                desc.append(f"减速锥 ID={a.id}")
+
+        self._set_spectator_overhead(base, height=35.0)
+        if not spawned:
+            return {"success": False, "scenario": "收费站", "error": "收费站道具全部生成失败"}
+        return {
+            "success": True,
+            "scenario": "收费站（近似）",
+            "map": current_map,
+            "note": "官方CARLA无真收费杆，用 chainbarrier 替代；无抬杆动画",
+            "spawned_count": len(spawned),
+            "details": desc
+        }
 
         # ============ 修复8: 行人停止/恢复移动 ============
     def stop_walker(self, walker_id):
@@ -4858,6 +5069,25 @@ async def scenario_unprotected_turn_impl(map_name: Optional[str] = None, referen
     return _format_scenario_result2(result)
 
 
+async def scenario_road_construction_impl(mode: str = 'occupy', map_name: Optional[str] = None,
+                                          reference_id: int = None,
+                                          relative_distance: float = None,
+                                          relative_angle: float = 0.0, **kwargs) -> str:
+    """道路施工场景（占道/改道）。mode='occupy' 占用车道（锥桶+集装箱），mode='divert' 改道（警示带引导）。"""
+    anchor = _resolve_anchor_from_args(reference_id, relative_distance, relative_angle)
+    result = await carla_client.scenario_road_construction(mode, map_name, anchor_loc=anchor)
+    return _format_scenario_result2(result)
+
+
+async def scenario_toll_station_impl(map_name: Optional[str] = None, reference_id: int = None,
+                                     relative_distance: float = None,
+                                     relative_angle: float = 0.0, **kwargs) -> str:
+    """收费站场景（近似，chainbarrier 替代真收费杆）。"""
+    anchor = _resolve_anchor_from_args(reference_id, relative_distance, relative_angle)
+    result = await carla_client.scenario_toll_station(map_name, anchor_loc=anchor)
+    return _format_scenario_result2(result)
+
+
 # ============ FastMCP 工具装饰器版本 ============
 
 @mcp.tool()
@@ -5214,6 +5444,28 @@ async def scenario_unprotected_turn(map_name: Optional[str] = None,
     return await scenario_unprotected_turn_impl(map_name, reference_id=reference_id,
                                                 relative_distance=relative_distance,
                                                 relative_angle=relative_angle)
+
+
+@mcp.tool()
+async def scenario_road_construction(mode: str = "occupy", map_name: Optional[str] = None,
+                                    reference_id: Optional[int] = None,
+                                    relative_distance: Optional[float] = None,
+                                    relative_angle: float = 0.0) -> str:
+    """（实际功能：道路施工场景）mode='occupy'占用车道（锥桶+集装箱），mode='divert'改道绕行（警示带引导）。"""
+    return await scenario_road_construction_impl(mode, map_name, reference_id=reference_id,
+                                                 relative_distance=relative_distance,
+                                                 relative_angle=relative_angle)
+
+
+@mcp.tool()
+async def scenario_toll_station(map_name: Optional[str] = None,
+                                reference_id: Optional[int] = None,
+                                relative_distance: Optional[float] = None,
+                                relative_angle: float = 0.0) -> str:
+    """（实际功能：收费站场景，近似）放收费岗亭+链条栏杆（官方CARLA无真收费杆，用chainbarrier替代）。"""
+    return await scenario_toll_station_impl(map_name, reference_id=reference_id,
+                                            relative_distance=relative_distance,
+                                            relative_angle=relative_angle)
 
 
 # ============ AirSim 无人机（空中端）工具 ============

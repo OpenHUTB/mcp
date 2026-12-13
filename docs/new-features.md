@@ -8,6 +8,62 @@ title: New Features
 
 ---
 
+## 2026-12 · 场景补充：车道错位路口 & 高速服务区进出口（道具近似）
+
+对应 OpenHUTB/mcp#149 未完成场景清单的第 8、9 项。官方 CARLA 没有
+offset junction 地图结构，也没有服务区匝道 + 停车场拓扑，这里按需求表里的
+**方案 A（道具近似）**用现有蓝图拼出视觉效果：相机/感知层面可见，不改变
+路网拓扑，也没有真实匝道导航。
+
+### 1. 新增工具
+
+| 工具 | 场景 | 近似做法 |
+|---|---|---|
+| `scenario_offset_intersection` | 城市-车道错位路口 | 找 ≥4 臂路口，在两条进口臂右侧各摆一排 `static.prop.chainbarrier`（距路口 2~10 m、横向 +1.8 m），制造车道线错位视觉；每条进口臂放一辆自动驾驶车 |
+| `scenario_highway_service_area` | 高速服务区进出口 | 选一条非路口直道，右侧 6 m 起用 `chainbarrier` 圈出 50 m×30 m 的假停车场（靠主路一侧中间留 8 m 入口缺口），入口放 `static.prop.kiosk_01` 岗亭、4 个 `constructioncone` 引导锥，主路放一辆驶来车 |
+
+两个工具都支持 `map_name` / `reference_id` / `relative_distance` / `relative_angle`，
+与其它 `scenario_*` 工具参数一致；不传时在当前地图自动选点。
+
+### 2. 网页入口
+
+网页「🛣️ 道路结构场景」按钮组新增两个按钮：**📐 车道错位路口**、
+**🅿️ 高速服务区**；原「表格场景补充」里的 `服务区（预期无道具）` 占位按钮
+改为调用真实的 `scenario_highway_service_area`。
+
+文字直达（命中本地意图表，无需大模型）：
+
+```text
+错位路口 / 车道错位       -> scenario_offset_intersection()
+高速服务区 / 服务区进出口  -> scenario_highway_service_area()
+```
+
+### 3. 效果（Town10HD_Opt 实跑截图）
+
+![车道错位路口](https://openhutb.github.io/mcp/img/carla_offset_intersection.png)
+<div class="div" style="text-align: center">
+<i>车道错位路口：在两条进口臂右侧摆 chainbarrier，制造车道线错位视觉（近似）</i>
+</div>
+
+![高速服务区进出口](https://openhutb.github.io/mcp/img/carla_highway_service_area.png)
+<div class="div" style="text-align: center">
+<i>高速服务区进出口：直道右侧用 chainbarrier 圈出假停车场、kiosk_01 当岗亭（近似）</i>
+</div>
+
+![高速服务区（局部）](https://openhutb.github.io/mcp/img/carla_highway_service_area_close.png)
+<div class="div" style="text-align: center">
+<i>局部：chainbarrier 围成的停车场边界（白色护栏段）</i>
+</div>
+
+### 4. 已知限制
+
+- 纯道具近似：`chainbarrier` 只制造视觉错位，不是真 offset junction 拓扑，
+  车道级路径规划不会感知错位。
+- 服务区没有真实进出匝道与停车位拓扑，车辆不会自主驶入停车场。
+- 清单里的行人/动物/特种车辆模型（其它项）需后续提供 fbx/flt 蓝图，本次未涉及。
+
+---
+
 ## 2026-11 · 借道超车遇对向来车场景
 
 本版新增 `overtake_oncoming` 模板：自车借对向车道超越前方慢车，

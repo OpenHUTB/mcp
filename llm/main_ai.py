@@ -3334,6 +3334,197 @@ class CarlaClient:
             "details": desc
         }
 
+    async def scenario_offset_intersection(self, map_name=None, anchor_loc=None):
+        """城市-车道错位路口（近似）：在多臂路口的两条进口臂各摆一排 chainbarrier，
+        视觉制造车道线错位效果。官方无 offset junction 地图结构，用道具近似。"""
+        if self.world is None:
+            return {"success": False, "error": "未连接到CARLA服务器"}
+        if not await self._ensure_map(map_name):
+            return {"success": False, "error": f"地图加载失败: {map_name}"}
+
+        current_map = self.world.get_map().name.split('/')[-1]
+        junctions = self._find_junctions_with_arms(4)
+        if anchor_loc is not None:
+            junctions.sort(key=lambda i: i["center"].distance(anchor_loc))
+        if not junctions:
+            return {"success": False, "error": f"当前地图 {current_map} 未找到四臂及以上路口"}
+        picked = junctions[0]
+        arms = picked["arms"][:2]
+        if len(arms) < 2:
+            return {"success": False, "error": "路口进口臂不足 2 条"}
+
+        bp_lib = self.world.get_blueprint_library()
+        spawned = []
+        desc = []
+
+        def _spawn_prop(bp_id, loc, rot=None):
+            bp = bp_lib.find(bp_id)
+            if bp is None:
+                return None
+            t = carla.Transform(loc, rot or carla.Rotation())
+            actor = self.world.try_spawn_actor(bp, t)
+            if actor:
+                self.actors.append(actor)
+                spawned.append(actor)
+            return actor
+
+        center = picked["center"]
+        for arm in arms:
+            right = arm.transform.rotation.get_right_vector()
+            yaw = arm.transform.rotation.yaw
+            # 在进口臂右侧摆一排 chainbarrier（从路口前 2m 到 10m），制造车道错位视觉
+            for i in range(5):
+                prev_list = arm.previous(2.0 + i * 2.0)
+                if not prev_list:
+                    continue
+                base = prev_list[0].transform.location
+                loc = carla.Location(base.x + right.x * 1.8,
+                                     base.y + right.y * 1.8, 0.3)
+                a = _spawn_prop('static.prop.chainbarrier', loc, carla.Rotation(yaw=yaw))
+                if a:
+                    desc.append(f"错位栏杆 ID={a.id} road{arm.road_id}")
+            # 进口臂驶入车辆
+            prev_list = arm.previous(25.0)
+            if prev_list:
+                actor = self._spawn_vehicle_on_waypoint(prev_list[0], autopilot=True, tag="错位路口")
+                if actor:
+                    spawned.append(actor)
+                    desc.append(f"进口臂车 ID={actor.id}")
+
+        self._set_spectator_overhead(center, height=45.0)
+        if not spawned:
+            return {"success": False, "scenario": "车道错位路口", "error": "全部生成失败"}
+        return {
+            "success": True,
+            "scenario": "车道错位路口（近似）",
+            "map": current_map,
+            "note": "官方无 offset junction 地图结构，用 chainbarrier 在进口臂制造车道线错位视觉；对相机感知有意义，非真错位路口",
+            "spawned_count": len(spawned),
+            "details": desc
+        }
+
+    async def scenario_highway_service_area(self, map_name=None, anchor_loc=None):
+        """高速服务区进出口（近似）：在直道右侧用 chainbarrier+cone 圈出假停车场，
+        kiosk_01 当岗亭。官方无服务区匝道+停车场拓扑，用道具近似。"""
+        if self.world is None:
+            return {"success": False, "error": "未连接到CARLA服务器"}
+        if not await self._ensure_map(map_name):
+            return {"success": False, "error": f"地图加载失败: {map_name}"}
+
+        current_map = self.world.get_map().name.split('/')[-1]
+        waypoints = self.world.get_map().generate_waypoints(20.0)
+        # 选一条非路口的长直道作为高速主路
+        road_wp = None
+        if anchor_loc is not None:
+            candidates = [w for w in waypoints if not w.is_junction]
+            if candidates:
+                road_wp = min(candidates, key=lambda w: w.transform.location.distance(anchor_loc))
+        if road_wp is None:
+            straight = [w for w in waypoints if not w.is_junction]
+            road_wp = straight[0] if straight else (waypoints[0] if waypoints else None)
+        if road_wp is None:
+            return {"success": False, "error": "找不到道路"}
+
+        bp_lib = self.world.get_blueprint_library()
+        spawned = []
+        desc = []
+
+        def _spawn_prop(bp_id, loc, rot=None):
+            bp = bp_lib.find(bp_id)
+            if bp is None:
+                return None
+            t = carla.Transform(loc, rot or carla.Rotation())
+            actor = self.world.try_spawn_actor(bp, t)
+            if actor:
+                self.actors.append(actor)
+                spawned.append(actor)
+            return actor
+
+        fwd = road_wp.transform.rotation.get_forward_vector()
+        right = road_wp.transform.rotation.get_right_vector()
+        base = road_wp.transform.location
+        yaw = road_wp.transform.rotation.yaw
+
+        def _pt(fwd_m, right_m, z=0.3):
+            return carla.Location(
+                x=base.x + fwd.x * fwd_m + right.x * right_m,
+                y=base.y + fwd.y * fwd_m + right.y * right_m,
+                z=z)
+
+        def _edge(p1, p2, step=2.0):
+            dist = math.sqrt((p2.x - p1.x) ** 2 + (p2.y - p1.y) ** 2)
+            n = max(1, int(dist / step))
+            for i in range(n + 1):
+                t = i / n
+                yield carla.Location(p1.x + (p2.x - p1.x) * t,
+                                     p1.y + (p2.y - p1.y) * t, p1.z)
+
+        # 假停车场矩形（沿主路 50m × 右侧 30m），近侧边中间留 8m 入口缺口
+        lot_fwd_len = 50.0
+        lot_right_w = 30.0
+        right_offset = 6.0
+        entrance_gap = 8.0
+        half = lot_fwd_len / 2
+
+        c_far = _pt(lot_fwd_len, right_offset)
+        c_far_wide = _pt(lot_fwd_len, right_offset + lot_right_w)
+        c_near_wide = _pt(0, right_offset + lot_right_w)
+
+        # 远侧边（完整）
+        for loc in _edge(c_far, c_far_wide):
+            a = _spawn_prop('static.prop.chainbarrier', loc, carla.Rotation(yaw=yaw))
+            if a:
+                desc.append(f"停车场边 ID={a.id}")
+        # 外侧边（完整）
+        for loc in _edge(c_near_wide, c_far_wide):
+            a = _spawn_prop('static.prop.chainbarrier', loc, carla.Rotation(yaw=yaw + 90))
+            if a:
+                desc.append(f"停车场边 ID={a.id}")
+        # 近侧边（靠主路）：中间留入口缺口
+        near_start = _pt(0, right_offset)
+        gap_start = _pt(half - entrance_gap / 2, right_offset)
+        gap_end = _pt(half + entrance_gap / 2, right_offset)
+        near_end = _pt(lot_fwd_len, right_offset)
+        for loc in list(_edge(near_start, gap_start))[:-1]:
+            a = _spawn_prop('static.prop.chainbarrier', loc, carla.Rotation(yaw=yaw))
+            if a:
+                desc.append(f"停车场边 ID={a.id}")
+        for loc in list(_edge(gap_end, near_end))[1:]:
+            a = _spawn_prop('static.prop.chainbarrier', loc, carla.Rotation(yaw=yaw))
+            if a:
+                desc.append(f"停车场边 ID={a.id}")
+        # 入口岗亭
+        kiosk = _spawn_prop('static.prop.kiosk_01',
+                            _pt(half, right_offset + 3.0, 0.5),
+                            carla.Rotation(yaw=yaw))
+        if kiosk:
+            desc.append(f"服务区岗亭 ID={kiosk.id}")
+        # 入口引导锥
+        for i in range(4):
+            loc = _pt(half - 12 + i * 4, right_offset - 2.0, 0.3)
+            a = _spawn_prop('static.prop.constructioncone', loc)
+            if a:
+                desc.append(f"引导锥 ID={a.id}")
+        # 主路驶来车辆
+        prev_list = road_wp.previous(30.0)
+        if prev_list:
+            actor = self._spawn_vehicle_on_waypoint(prev_list[0], autopilot=True, tag="服务区")
+            if actor:
+                spawned.append(actor)
+                desc.append(f"主路车 ID={actor.id}")
+
+        self._set_spectator_overhead(base, height=55.0)
+        if not spawned:
+            return {"success": False, "scenario": "高速服务区", "error": "全部生成失败"}
+        return {
+            "success": True,
+            "scenario": "高速服务区进出口（近似）",
+            "map": current_map,
+            "note": "官方无服务区匝道+停车场拓扑，用 chainbarrier+cone 圈出假停车场、kiosk_01 当岗亭近似；视觉像，无真实匝道导航",
+            "spawned_count": len(spawned),
+            "details": desc
+        }
+
         # ============ 修复8: 行人停止/恢复移动 ============
     def stop_walker(self, walker_id):
         controller = self.walker_controllers.get(walker_id)
@@ -5088,6 +5279,26 @@ async def scenario_toll_station_impl(map_name: Optional[str] = None, reference_i
     return _format_scenario_result2(result)
 
 
+async def scenario_offset_intersection_impl(map_name: Optional[str] = None,
+                                            reference_id: int = None,
+                                            relative_distance: float = None,
+                                            relative_angle: float = 0.0, **kwargs) -> str:
+    """车道错位路口场景（近似）：进口臂摆 chainbarrier 制造车道线错位视觉。"""
+    anchor = _resolve_anchor_from_args(reference_id, relative_distance, relative_angle)
+    result = await carla_client.scenario_offset_intersection(map_name, anchor_loc=anchor)
+    return _format_scenario_result2(result)
+
+
+async def scenario_highway_service_area_impl(map_name: Optional[str] = None,
+                                             reference_id: int = None,
+                                             relative_distance: float = None,
+                                             relative_angle: float = 0.0, **kwargs) -> str:
+    """高速服务区进出口场景（近似）：直道旁圈假停车场 + kiosk_01 岗亭。"""
+    anchor = _resolve_anchor_from_args(reference_id, relative_distance, relative_angle)
+    result = await carla_client.scenario_highway_service_area(map_name, anchor_loc=anchor)
+    return _format_scenario_result2(result)
+
+
 # ============ FastMCP 工具装饰器版本 ============
 
 @mcp.tool()
@@ -5466,6 +5677,28 @@ async def scenario_toll_station(map_name: Optional[str] = None,
     return await scenario_toll_station_impl(map_name, reference_id=reference_id,
                                             relative_distance=relative_distance,
                                             relative_angle=relative_angle)
+
+
+@mcp.tool()
+async def scenario_offset_intersection(map_name: Optional[str] = None,
+                                       reference_id: Optional[int] = None,
+                                       relative_distance: Optional[float] = None,
+                                       relative_angle: float = 0.0) -> str:
+    """（实际功能：车道错位路口场景，近似）在多臂路口进口臂摆 chainbarrier 制造车道线错位视觉。"""
+    return await scenario_offset_intersection_impl(map_name, reference_id=reference_id,
+                                                   relative_distance=relative_distance,
+                                                   relative_angle=relative_angle)
+
+
+@mcp.tool()
+async def scenario_highway_service_area(map_name: Optional[str] = None,
+                                        reference_id: Optional[int] = None,
+                                        relative_distance: Optional[float] = None,
+                                        relative_angle: float = 0.0) -> str:
+    """（实际功能：高速服务区进出口场景，近似）直道旁用 chainbarrier+cone 圈假停车场、kiosk_01 当岗亭。"""
+    return await scenario_highway_service_area_impl(map_name, reference_id=reference_id,
+                                                    relative_distance=relative_distance,
+                                                    relative_angle=relative_angle)
 
 
 # ============ AirSim 无人机（空中端）工具 ============
@@ -6994,6 +7227,10 @@ QUICK_TEXT_INTENTS = [
     {"keywords": ["分合流路口", "分合流"], "tool": "scenario_diverge_merge",
      "args": {}},
     {"keywords": ["辅路", "辅道"], "tool": "scenario_side_road", "args": {}},
+    {"keywords": ["错位路口", "车道错位", "offset junction"],
+     "tool": "scenario_offset_intersection", "args": {}},
+    {"keywords": ["高速服务区", "服务区进出口", "服务区"],
+     "tool": "scenario_highway_service_area", "args": {}},
     # ---- 路口与特殊形态目标 ----
     {"keywords": ["路口+红绿灯", "路口红绿灯", "十字路口", "t型路口", "y型路口"],
      "tool": "scenario_junction_light", "args": {}},
@@ -7560,6 +7797,40 @@ class FastMCPGitHubAssistant:
                             "relative_distance": {"type": "number", "description": "与参照物的距离（米），默认10", "default": None},
                             "relative_angle": {"type": "number", "description": "相对参照物朝向的角度（度，0=正前方，90=左侧，-90=右侧，180=后方）", "default": 0.0},
                             "vehicle_count": {"type": "integer", "description": "总车辆数，默认4", "default": 4},
+                            "map_name": {"type": "string", "description": "可选，指定加载的地图名", "default": None}
+                        },
+                        "required": []
+                    }
+                }
+            },
+            {
+                "type": "function",
+                "function": {
+                    "name": "scenario_offset_intersection",
+                    "description": "城市-车道错位路口场景（道具近似）：寻找≥4臂路口，在两条进口臂右侧各摆一排chainbarrier制造车道线错位视觉。当用户提到'错位路口'、'车道错位'、'offset junction'时使用。",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "reference_id": {"type": "integer", "description": "参照物actor ID（如某车辆的ID）。指定后优先在该actor相对位置生成/布设，不指定则按默认位置", "default": None},
+                            "relative_distance": {"type": "number", "description": "与参照物的距离（米），默认10", "default": None},
+                            "relative_angle": {"type": "number", "description": "相对参照物朝向的角度（度，0=正前方，90=左侧，-90=右侧，180=后方）", "default": 0.0},
+                            "map_name": {"type": "string", "description": "可选，指定加载的地图名", "default": None}
+                        },
+                        "required": []
+                    }
+                }
+            },
+            {
+                "type": "function",
+                "function": {
+                    "name": "scenario_highway_service_area",
+                    "description": "高速服务区进出口场景（道具近似）：选一条非路口直道，右侧用chainbarrier圈出假停车场、kiosk_01当岗亭、constructioncone引导。当用户提到'高速服务区'、'服务区进出口'、'服务区'时使用。",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "reference_id": {"type": "integer", "description": "参照物actor ID（如某车辆的ID）。指定后优先在该actor相对位置生成/布设，不指定则按默认位置", "default": None},
+                            "relative_distance": {"type": "number", "description": "与参照物的距离（米），默认10", "default": None},
+                            "relative_angle": {"type": "number", "description": "相对参照物朝向的角度（度，0=正前方，90=左侧，-90=右侧，180=后方）", "default": 0.0},
                             "map_name": {"type": "string", "description": "可选，指定加载的地图名", "default": None}
                         },
                         "required": []
@@ -9122,6 +9393,24 @@ class FastMCPGitHubAssistant:
 
             elif function_name == "get_cruise_status":
                 result = await air_client.cruise_status()
+                return {"success": True, "data": result}
+
+            elif function_name == "scenario_offset_intersection":
+                result = await scenario_offset_intersection_impl(
+                    map_name=arguments.get("map_name"),
+                    reference_id=arguments.get("reference_id"),
+                    relative_distance=arguments.get("relative_distance"),
+                    relative_angle=arguments.get("relative_angle", 0.0)
+                )
+                return {"success": True, "data": result}
+
+            elif function_name == "scenario_highway_service_area":
+                result = await scenario_highway_service_area_impl(
+                    map_name=arguments.get("map_name"),
+                    reference_id=arguments.get("reference_id"),
+                    relative_distance=arguments.get("relative_distance"),
+                    relative_angle=arguments.get("relative_angle", 0.0)
+                )
                 return {"success": True, "data": result}
 
             else:
@@ -10688,6 +10977,8 @@ def get_web_interface():
                 <button class="qbtn qbtn-w1" onclick="runQuickTool('scenario_lane_merge', {}, this)">🔀 车道合并</button>
                 <button class="qbtn qbtn-w1" onclick="runQuickTool('scenario_diverge_merge', {}, this)">🚥 分合流路口</button>
                 <button class="qbtn qbtn-w1" onclick="runQuickTool('scenario_side_road', {}, this)">🛤️ 辅路</button>
+                <button class="qbtn qbtn-w1" onclick="runQuickTool('scenario_offset_intersection', {}, this)">📐 车道错位路口</button>
+                <button class="qbtn qbtn-w1" onclick="runQuickTool('scenario_highway_service_area', {}, this)">🅿️ 高速服务区</button>
             </div>
         </div>
 
@@ -10763,7 +11054,7 @@ def get_web_interface():
                 <button class="qbtn" onclick="runQuickTool('spawn_prop', {query: '水马'}, this)">💧 水马（预期不支持）</button>
                 <button class="qbtn" onclick="runQuickTool('spawn_prop', {query: 'busstop'}, this)">🚌 公交站牌</button>
                 <button class="qbtn" onclick="runQuickTool('spawn_prop', {query: 'tollgate'}, this)">💰 收费站（预期无道具）</button>
-                <button class="qbtn" onclick="runQuickTool('spawn_prop', {query: 'service_area'}, this)">🅿️ 服务区（预期无道具）</button>
+                <button class="qbtn" onclick="runQuickTool('scenario_highway_service_area', {}, this)">🅿️ 高速服务区（近似道具搭建）</button>
                 <button class="qbtn" onclick="runQuickTool('spawn_prop', {query: 'parking_gate'}, this)">🎫 收费杆（预期无道具）</button>
                 <button class="qbtn" onclick="runQuickTool('spawn_prop', {query: 'overhead'}, this)">🪧 悬空障碍物（预期无道具）</button>
                 <button class="qbtn" onclick="runQuickTool('spawn_rollover_vehicle', {vehicle_type: 'car', rollover: 'upside'}, this)">🚗💥 汽车仰翻</button>

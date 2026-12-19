@@ -55,9 +55,79 @@ OpenHUTB/mcp 主分支代码中的接入方式，以及**资产修改后如何�
 
 ---
 
-## 2. 测试资产修改的方法
+## 2. 效果截图
 
-### 2.1 修改 / 新增资产（Content 仓库）
+以下截图均在 **主分支代码**（`llm/main_ai.py` + `llm/new_assets_ext.py`）连接 `Town10HD_Opt`（CARLA 0.9.16）后，
+通过扩展接口逐项生成并实拍；图片位于 `docs/img/new-assets/`。
+
+### 2.1 婴幼儿（`scenario_infant`）
+
+| 站立 `pose=stand` | 坐姿 `pose=sit` | 躺卧 `pose=lie` |
+|---|---|---|
+| ![婴幼儿-站立](img/new-assets/infant_stand.jpg) | ![婴幼儿-坐姿](img/new-assets/infant_sit.jpg) | ![婴幼儿-躺卧](img/new-assets/infant_lie.jpg) |
+
+### 2.2 动物道具（站姿 / 躺卧，共 12 项）
+
+| 站姿 | 躺卧 | 站姿 | 躺卧 |
+|---|---|---|---|
+| ![狗-站](img/new-assets/animal_dog.jpg) | ![狗-躺](img/new-assets/animal_dog_lying.jpg) | ![牛-站](img/new-assets/animal_cow.jpg) | ![牛-躺](img/new-assets/animal_cow_lying.jpg) |
+| ![羊-站](img/new-assets/animal_sheep.jpg) | ![羊-躺](img/new-assets/animal_sheep_lying.jpg) | ![猪-站](img/new-assets/animal_pig.jpg) | ![猪-躺](img/new-assets/animal_pig_lying.jpg) |
+| ![猫-站](img/new-assets/animal_cat.jpg) | ![猫-躺](img/new-assets/animal_cat_lying.jpg) | ![鸡-站](img/new-assets/animal_chicken.jpg) | ![鸡-躺](img/new-assets/animal_chicken_lying.jpg) |
+
+### 2.3 三轮车（静态 6 项 + 行进 + 倒地）
+
+| 三轮车 | 载货三轮车 | 快递三轮车 |
+|---|---|---|
+| ![三轮车](img/new-assets/tricycle_tricycle.jpg) | ![载货三轮车](img/new-assets/tricycle_cargo_tricycle.jpg) | ![快递三轮车](img/new-assets/tricycle_courier_tricycle.jpg) |
+| **雨衣三轮车** | **侧翻三轮车** | **打伞三轮车** |
+| ![雨衣三轮车](img/new-assets/tricycle_tricycle_raincoat.jpg) | ![侧翻三轮车](img/new-assets/tricycle_tricycle_overturned.jpg) | ![打伞三轮车](img/new-assets/tricycle_tricycle_umbrella.jpg) |
+| **行进（`state=move`）** | **倒地（`state=fallen`）** | |
+| ![三轮车-行进](img/new-assets/tricycle_move.jpg) | ![三轮车-倒地](img/new-assets/tricycle_fallen.jpg) | |
+
+### 2.4 农机 / 工程车 / 特殊货车（10 项，沿车道摆放）
+
+| 吊车 | 水泥罐车 | 收割机 |
+|---|---|---|
+| ![吊车](img/new-assets/vehicle_crane.jpg) | ![水泥罐车](img/new-assets/vehicle_cement_mixer.jpg) | ![收割机](img/new-assets/vehicle_harvester.jpg) |
+| **洒水车** | **垃圾清运车** | **路面清扫车** |
+| ![洒水车](img/new-assets/vehicle_sprinkler_truck.jpg) | ![垃圾清运车](img/new-assets/vehicle_garbage_truck.jpg) | ![路面清扫车](img/new-assets/vehicle_road_sweeper.jpg) |
+| **工程车** | **拉树货车** | **超宽货车** |
+| ![工程车](img/new-assets/vehicle_engineering_truck.jpg) | ![拉树货车](img/new-assets/vehicle_tree_truck.jpg) | ![超宽货车](img/new-assets/vehicle_wide_cargo_truck.jpg) |
+
+**超长货车**：![超长货车](img/new-assets/vehicle_long_cargo_truck.jpg)
+
+### 2.5 自动配送物流车（静止 / 自动行驶 / OBB 避障）
+
+| 静止近景 | 自动行驶 | 前方 7 m 放障碍箱后停车避让（6 s 内最小中心距 2.8 m） |
+|---|---|---|
+| ![配送车-静止](img/new-assets/delivery_static.jpg) | ![配送车-行驶](img/new-assets/delivery_moving.jpg) | ![配送车-避障](img/new-assets/delivery_avoid_obstacle.jpg) |
+
+### 2.6 悬空障碍物（5 种模式）
+
+| 顶部悬空 `top` | 侧向悬空 `side` | 后向悬空 `rear` |
+|---|---|---|
+| ![顶部悬空](img/new-assets/suspended_top.jpg) | ![侧向悬空](img/new-assets/suspended_side.jpg) | ![后向悬空](img/new-assets/suspended_rear.jpg) |
+| **后备箱前向突出 `trunk_front`** | **后备箱侧向突出 `trunk_side`** | |
+| ![后备箱前向突出](img/new-assets/suspended_trunk_front.jpg) | ![后备箱侧向突出](img/new-assets/suspended_trunk_side.jpg) | |
+
+### 2.7 翻车车辆（货车侧翻 / 仰翻）
+
+| 侧翻 `rollover=side` | 仰翻 `rollover=upside` |
+|---|---|
+| ![货车侧翻](img/new-assets/rollover_truck_side.jpg) | ![货车仰翻](img/new-assets/rollover_truck_upside.jpg) |
+
+### 2.8 网页入口
+
+新资产/新场景快捷按钮组（婴幼儿站/坐/躺、三轮车站立/侧翻、动物、农机工程车、配送物流车、悬空障碍物等），
+原「婴儿车/预期无模型」占位按钮已移除：
+
+![网页新资产按钮组](img/new-assets/web_ui_new_assets.jpg)
+
+---
+
+## 3. 测试资产修改的方法
+
+### 3.1 修改 / 新增资产（Content 仓库）
 
 1. 在 `OpenHUTB/Content` 仓库 `Content/Carla/Static/Props/<资产目录>/` 下放入导出的
    `SM_*.uasset`、材质/贴图（保持原相对目录，如 `Materials/`、`Textures/`）。
@@ -72,7 +142,7 @@ OpenHUTB/mcp 主分支代码中的接入方式，以及**资产修改后如何�
    `llm/new_assets_ext.py` 的 `_NEW_PROP_BLUEPRINTS`（必要时补充
    `_SPECIAL_VEHICLE_PROP_ALIASES` / `_TRICYCLE_PROP_ALIASES` / `scenario_infant` 的 `pose_map`）。
 
-### 2.2 蓝图存在性检查（不启动 Web 服务）
+### 3.2 蓝图存在性检查（不启动 Web 服务）
 
 ```python
 import carla
@@ -84,7 +154,7 @@ for bp in ['static.prop.dog_model_dogstand', 'static.prop.baby_model_tangxia',
     print(bp, '->', bool(lib.find(bp)))
 ```
 
-### 2.3 Web 页面 / HTTP 工具验证
+### 3.3 Web 页面 / HTTP 工具验证
 
 启动主分支服务后（`http://localhost:3000/`），可点按钮，也可直接调用 `/tool`：
 
@@ -101,7 +171,7 @@ curl -s http://127.0.0.1:3000/tool \
 
 预期：前三条返回 `✅` 且镜头自动切近景/跟随；最后一条返回“婴儿车场景已删除，不再生成”。
 
-### 2.4 无头脚本回归（推荐用于资产修改后逐项检查）
+### 3.4 无头脚本回归（推荐用于资产修改后逐项检查）
 
 ```python
 import asyncio, sys
@@ -144,7 +214,7 @@ async def check():
 asyncio.run(check())
 ```
 
-### 2.5 判定标准（本次主分支实测结果）
+### 3.5 判定标准（本次主分支实测结果）
 
 在 `Town10HD_Opt` 地图、同步模式 20 Hz、CARLA 0.9.16 + 已部署全部新资产的环境下，主分支代码实测：
 
@@ -168,7 +238,7 @@ asyncio.run(check())
 
 ---
 
-## 3. 提交方式
+## 4. 提交方式
 
 - **资产（工蜂 Content）**：`feature/add-custom-static-props` 分支，Git LFS 上传更新后的 uasset/材质/README，
   向 `OpenHUTB/Content` 的 `master` 提 MR。

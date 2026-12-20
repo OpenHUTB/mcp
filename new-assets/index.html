@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+
+<html class="writer-html5" lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="IE=edge" http-equiv="X-UA-Compatible"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<link href="../img/favicon.ico" rel="shortcut icon"/>
+<title>新资产与测试方法 - OpenHUTB 文档模板</title>
+<link href="../css/theme.css" rel="stylesheet"/>
+<link href="../css/theme_extra.css" rel="stylesheet"/>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" rel="stylesheet"/>
+<link href="../extra.css" rel="stylesheet"/>
+<script>
+        // Current page data
+        var mkdocs_page_name = "\u65b0\u8d44\u4ea7\u4e0e\u6d4b\u8bd5\u65b9\u6cd5";
+        var mkdocs_page_input_path = "new-assets.md";
+        var mkdocs_page_url = null;
+      </script>
+<!--[if lt IE 9]>
+      <script src="../js/html5shiv.min.js"></script>
+    <![endif]-->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+<script>hljs.highlightAll();</script>
+</head>
+<body class="wy-body-for-nav" role="document">
+<div class="wy-grid-for-nav">
+<nav class="wy-nav-side stickynav" data-toggle="wy-nav-shift">
+<div class="wy-side-scroll">
+<div class="wy-side-nav-search">
+<a class="icon icon-home" href=".."> OpenHUTB 文档模板
+        </a><div role="search">
+<form action="../search.html" class="wy-form" id="rtd-search-form" method="get">
+<input aria-label="Search docs" name="q" placeholder="搜索文档" title="Type search term here" type="text"/>
+</form>
+</div>
+</div>
+<div aria-label="Navigation menu" class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation">
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="..">首页</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../new-features/">New Features</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../implementation/">实现原理</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../setup/">环境配置</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../scenario/">场景生成</a>
+</li>
+</ul>
+<ul class="current">
+<li class="toctree-l1 current"><a class="reference internal current" href="#">新资产与测试方法</a>
+<ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="#1-新资产清单与蓝图映射">1. 新资产清单与蓝图映射</a>
+<ul>
+<li class="toctree-l3"><a class="reference internal" href="#工具入口变化">工具入口变化</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#稳定性改动与资产相关">稳定性改动（与资产相关）</a>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#2-效果截图">2. 效果截图</a>
+<ul>
+<li class="toctree-l3"><a class="reference internal" href="#21-婴幼儿scenario_infant">2.1 婴幼儿（scenario_infant）</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#22-动物道具站姿--躺卧共-12-项">2.2 动物道具（站姿 / 躺卧，共 12 项）</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#23-三轮车静态-6-项--行进--倒地">2.3 三轮车（静态 6 项 + 行进 + 倒地）</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#24-农机--工程车--特殊货车10-项沿车道摆放">2.4 农机 / 工程车 / 特殊货车（10 项，沿车道摆放）</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#25-自动配送物流车静止--自动行驶--obb-避障">2.5 自动配送物流车（静止 / 自动行驶 / OBB 避障）</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#26-悬空障碍物5-种模式">2.6 悬空障碍物（5 种模式）</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#27-翻车车辆货车侧翻--仰翻">2.7 翻车车辆（货车侧翻 / 仰翻）</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#28-网页入口">2.8 网页入口</a>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#3-测试资产修改的方法">3. 测试资产修改的方法</a>
+<ul>
+<li class="toctree-l3"><a class="reference internal" href="#31-修改--新增资产content-仓库">3.1 修改 / 新增资产（Content 仓库）</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#32-蓝图存在性检查不启动-web-服务">3.2 蓝图存在性检查（不启动 Web 服务）</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#33-web-页面--http-工具验证">3.3 Web 页面 / HTTP 工具验证</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#34-无头脚本回归推荐用于资产修改后逐项检查">3.4 无头脚本回归（推荐用于资产修改后逐项检查）</a>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#35-判定标准本次主分支实测结果">3.5 判定标准（本次主分支实测结果）</a>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#4-提交方式">4. 提交方式</a>
+</li>
+</ul>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../road/">路网生成</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../carla/">CARLA 执行</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../trajectory/">轨迹合成</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../gallery/">效果展示</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../limits/">实测数据与限制</a>
+</li>
+</ul>
+</div>
+</div>
+</nav>
+<section class="wy-nav-content-wrap" data-toggle="wy-nav-shift">
+<nav aria-label="Mobile navigation menu" class="wy-nav-top" role="navigation">
+<i class="fa fa-bars" data-toggle="wy-nav-top"></i>
+<a href="..">OpenHUTB 文档模板</a>
+</nav>
+<div class="wy-nav-content">
+<div class="rst-content"><div aria-label="breadcrumbs navigation" role="navigation">
+<ul class="wy-breadcrumbs">
+<li><a aria-label="Docs" class="icon icon-home" href=".."></a></li>
+<li class="breadcrumb-item active">新资产与测试方法</li>
+<li class="wy-breadcrumbs-aside">
+<a href="https://github.com/OpenHUTB/template/edit/master/docs/new-assets.md"> 编辑页面</a>
+</li>
+</ul>
+<hr/>
+</div>
+<div class="document" itemscope="itemscope" itemtype="http://schema.org/Article" role="main">
+<div class="section" itemprop="articleBody">
+<div><h1 id="新资产与测试方法">新资产与测试方法</h1>
+<p>本页说明 Content 仓库新增静态资产（动物、婴幼儿、三轮车、农机/工程车、自动配送物流车等）在
+OpenHUTB/mcp 主分支代码中的接入方式，以及<strong>资产修改后如何验证</strong>。</p>
+<p>代码侧全部集中在两个文件：</p>
+<table>
+<thead>
+<tr>
+<th>文件</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>llm/main_ai.py</code></td>
+<td>文件末尾以 <code>exec</code> 方式加载 <code>llm/new_assets_ext.py</code>（同一全局命名空间，不改变原有逻辑）</td>
+</tr>
+<tr>
+<td><code>llm/new_assets_ext.py</code></td>
+<td>新资产蓝图映射、静态道具统一贴地、新场景（婴幼儿/悬空障碍物/翻车）、配送物流车自动行驶与 OBB 避障、摩托车稳定、跟随相机平滑、婴儿车入口删除</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>资产本体（uasset / 贴图 / 材质）在腾讯工蜂 <code>OpenHUTB/Content</code> 仓库的
+<code>Content/Carla/Static/Props/</code> 下，通过 Git LFS 管理；代码仓库不放二进制资产。</p>
+</blockquote>
+<hr/>
+<h2 id="1-新资产清单与蓝图映射">1. 新资产清单与蓝图映射</h2>
+<p><code>llm/new_assets_ext.py</code> 中的 <code>_NEW_PROP_BLUEPRINTS</code> 给出“道具别名 → CARLA 蓝图名”映射，
+<code>spawn_props</code> 同时支持直接传 <code>static.prop.*</code>（含 <code>*</code> 通配）蓝图名。</p>
+<table>
+<thead>
+<tr>
+<th>分类</th>
+<th>别名（英文 / 中文）</th>
+<th>蓝图</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>动物（站）</td>
+<td><code>dog</code> / 狗、<code>cow</code> / 牛、<code>sheep</code> / 羊、<code>pig</code> / 猪、<code>cat</code> / 猫、<code>chicken</code> / 鸡</td>
+<td><code>static.prop.{dog,cow,sheep,pig,cat,chicken}_model_*stand</code></td>
+</tr>
+<tr>
+<td>动物（躺卧）</td>
+<td><code>dog_lying</code>、<code>cow_lying</code>、<code>sheep_lying</code>、<code>pig_lying</code>、<code>cat_lying</code>、<code>chicken_lying</code></td>
+<td><code>static.prop.*_model_*lying</code></td>
+</tr>
+<tr>
+<td>婴幼儿</td>
+<td><code>baby</code> / <code>baby_stand</code> / 婴幼儿站立；<code>baby_sit</code> / 婴幼儿坐姿；<code>baby_lying</code> / 婴幼儿躺卧</td>
+<td><code>static.prop.baby_model_{zhanli,zuozi,tangxia}</code></td>
+</tr>
+<tr>
+<td>三轮车</td>
+<td><code>tricycle</code>、<code>cargo_tricycle</code>、<code>courier_tricycle</code>、<code>tricycle_raincoat</code>、<code>tricycle_overturned</code>、<code>tricycle_umbrella</code></td>
+<td><code>static.prop.*_vehicle_*</code></td>
+</tr>
+<tr>
+<td>农机 / 工程 / 货车</td>
+<td><code>harvester</code>、<code>tree_truck</code>、<code>wide_cargo_truck</code>、<code>long_cargo_truck</code>、<code>crane</code>、<code>sprinkler_truck</code>、<code>cement_mixer</code>、<code>garbage_truck</code>、<code>road_sweeper</code>、<code>engineering_truck</code></td>
+<td><code>static.prop.*_vehicle_*</code></td>
+</tr>
+<tr>
+<td>自动配送物流车</td>
+<td><code>delivery_vehicle</code> / 配送车 / 物流车 / 自动配送物流车</td>
+<td><code>static.prop.delivery_vehicle_vehicle_zidongpeisongwuliuche</code></td>
+</tr>
+</tbody>
+</table>
+<p>注意两个双下划线蓝图：<code>static.prop.crane_vehicle__qizhongji</code>、<code>static.prop.road_sweeper_vehicle__lumianqingsaoche</code>。</p>
+<h3 id="工具入口变化">工具入口变化</h3>
+<table>
+<thead>
+<tr>
+<th>工具</th>
+<th>行为</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>spawn_prop(query, count)</code></td>
+<td>支持上表全部新别名、中文别名与 <code>static.prop.*</code> 通配；不传位置时自动在广场空位放置（网格占满后回退车道空位），生成后自动近景取景</td>
+</tr>
+<tr>
+<td><code>scenario_infant(pose, count)</code></td>
+<td><strong>新增</strong>。<code>pose</code>: <code>stand</code> 站立 / <code>sit</code> 坐姿 / <code>lie</code> 躺卧，自动贴地并近景</td>
+</tr>
+<tr>
+<td><code>scenario_suspended_obstacle(mode, prop, height, lateral, distance, vehicle_type)</code></td>
+<td><strong>新增</strong>。<code>mode</code>: <code>top</code> 顶部 / <code>side</code> 侧向 / <code>rear</code> 后向悬空，<code>trunk_front</code> 后备箱前向突出，<code>trunk_side</code> 后备箱侧向突出（关闭物理保持悬空）</td>
+</tr>
+<tr>
+<td><code>spawn_special_vehicle(vehicle_type, moving)</code></td>
+<td>保留 <code>ambulance</code>/<code>police</code>；<strong>新增</strong> <code>delivery</code>（生成后沿车道自动行驶，OBB 避障，前方有车/道具会等待或绕行）以及 <code>crane</code>、<code>mixer</code>、<code>oversize_truck</code>、<code>harvester</code>、<code>sprinkler</code>、<code>garbage_truck</code>、<code>road_sweeper</code>、<code>engineering_truck</code>、<code>tree_truck</code>、<code>long_cargo_truck</code>（静态道具按车道位姿摆放）</td>
+</tr>
+<tr>
+<td><code>scenario_two_wheeler(vehicle_type, state)</code></td>
+<td>保留自行车/电动车/摩托车（摩托车扭矩 ×0.5 稳定）；<strong>新增</strong>三轮车系列：<code>stand</code> 站立 / <code>move</code> 沿车道行进 / <code>fallen</code> 倒地（用 <code>tricycle_overturned</code> 模型）</td>
+</tr>
+<tr>
+<td><code>spawn_rollover_vehicle(vehicle_type, rollover)</code></td>
+<td>侧翻 <code>side</code> / 仰翻 <code>upside</code>，按翻转后包围盒最低点贴地（+3 cm），近景 3/4 视角</td>
+</tr>
+<tr>
+<td><code>scenario_officer(element='stroller')</code>、<code>spawn_prop('婴儿车')</code>、<code>spawn_props('stroller')</code></td>
+<td>婴儿车模型与入口<strong>已删除</strong>：统一拒绝生成并提示“已删除”</td>
+</tr>
+</tbody>
+</table>
+<h3 id="稳定性改动与资产相关">稳定性改动（与资产相关）</h3>
+<ul>
+<li><strong>首次即贴地</strong>：所有静态道具（<code>spawn_props</code> / 婴幼儿 / 三轮车 / 特殊车辆 / 行人姿态）生成时先在
+  地下隐藏生成，再按包围盒最低点抬到深度相机实测地表（0.1 m 网格缓存），不再先陷地/悬空再跳正；挂载子物体随父体一起纠正。</li>
+<li><strong>配送物流车 &amp; 摩托车行驶抖动</strong>：静态车按 0.5 m 步长密采样车道中心线（120 点前瞻）推进，OBB
+  避障（障碍物 8 cm 安全边距），yaw 连续平滑；摩托车物理扭矩系数 ×0.5。</li>
+<li><strong>跟随相机</strong>：第三人称跟随改为一阶低通平滑（τ=0.06 s，约 60 Hz 更新），跳变 &gt;6 m / 切换目标自动 snap。</li>
+<li><strong>Web 页面</strong>：婴幼儿/动物/三轮车/物流车/农机等按钮改为可直接生成，新增“物流车-自动行驶/静止”、
+  “三轮车-行进/侧翻”等按钮；婴儿车按钮已移除。</li>
+</ul>
+<hr/>
+<h2 id="2-效果截图">2. 效果截图</h2>
+<p>以下截图均在 <strong>主分支代码</strong>（<code>llm/main_ai.py</code> + <code>llm/new_assets_ext.py</code>）连接 <code>Town10HD_Opt</code>（CARLA 0.9.16）后，
+通过扩展接口逐项生成并实拍；图片位于 <code>docs/img/new-assets/</code>。</p>
+<h3 id="21-婴幼儿scenario_infant">2.1 婴幼儿（<code>scenario_infant</code>）</h3>
+<table>
+<thead>
+<tr>
+<th>站立 <code>pose=stand</code></th>
+<th>坐姿 <code>pose=sit</code></th>
+<th>躺卧 <code>pose=lie</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img alt="婴幼儿-站立" src="../img/new-assets/infant_stand.jpg"/></td>
+<td><img alt="婴幼儿-坐姿" src="../img/new-assets/infant_sit.jpg"/></td>
+<td><img alt="婴幼儿-躺卧" src="../img/new-assets/infant_lie.jpg"/></td>
+</tr>
+</tbody>
+</table>
+<h3 id="22-动物道具站姿--躺卧共-12-项">2.2 动物道具（站姿 / 躺卧，共 12 项）</h3>
+<table>
+<thead>
+<tr>
+<th>站姿</th>
+<th>躺卧</th>
+<th>站姿</th>
+<th>躺卧</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img alt="狗-站" src="../img/new-assets/animal_dog.jpg"/></td>
+<td><img alt="狗-躺" src="../img/new-assets/animal_dog_lying.jpg"/></td>
+<td><img alt="牛-站" src="../img/new-assets/animal_cow.jpg"/></td>
+<td><img alt="牛-躺" src="../img/new-assets/animal_cow_lying.jpg"/></td>
+</tr>
+<tr>
+<td><img alt="羊-站" src="../img/new-assets/animal_sheep.jpg"/></td>
+<td><img alt="羊-躺" src="../img/new-assets/animal_sheep_lying.jpg"/></td>
+<td><img alt="猪-站" src="../img/new-assets/animal_pig.jpg"/></td>
+<td><img alt="猪-躺" src="../img/new-assets/animal_pig_lying.jpg"/></td>
+</tr>
+<tr>
+<td><img alt="猫-站" src="../img/new-assets/animal_cat.jpg"/></td>
+<td><img alt="猫-躺" src="../img/new-assets/animal_cat_lying.jpg"/></td>
+<td><img alt="鸡-站" src="../img/new-assets/animal_chicken.jpg"/></td>
+<td><img alt="鸡-躺" src="../img/new-assets/animal_chicken_lying.jpg"/></td>
+</tr>
+</tbody>
+</table>
+<h3 id="23-三轮车静态-6-项--行进--倒地">2.3 三轮车（静态 6 项 + 行进 + 倒地）</h3>
+<table>
+<thead>
+<tr>
+<th>三轮车</th>
+<th>载货三轮车</th>
+<th>快递三轮车</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img alt="三轮车" src="../img/new-assets/tricycle_tricycle.jpg"/></td>
+<td><img alt="载货三轮车" src="../img/new-assets/tricycle_cargo_tricycle.jpg"/></td>
+<td><img alt="快递三轮车" src="../img/new-assets/tricycle_courier_tricycle.jpg"/></td>
+</tr>
+<tr>
+<td><strong>雨衣三轮车</strong></td>
+<td><strong>侧翻三轮车</strong></td>
+<td><strong>打伞三轮车</strong></td>
+</tr>
+<tr>
+<td><img alt="雨衣三轮车" src="../img/new-assets/tricycle_tricycle_raincoat.jpg"/></td>
+<td><img alt="侧翻三轮车" src="../img/new-assets/tricycle_tricycle_overturned.jpg"/></td>
+<td><img alt="打伞三轮车" src="../img/new-assets/tricycle_tricycle_umbrella.jpg"/></td>
+</tr>
+<tr>
+<td><strong>行进（<code>state=move</code>）</strong></td>
+<td><strong>倒地（<code>state=fallen</code>）</strong></td>
+<td></td>
+</tr>
+<tr>
+<td><img alt="三轮车-行进" src="../img/new-assets/tricycle_move.jpg"/></td>
+<td><img alt="三轮车-倒地" src="../img/new-assets/tricycle_fallen.jpg"/></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="24-农机--工程车--特殊货车10-项沿车道摆放">2.4 农机 / 工程车 / 特殊货车（10 项，沿车道摆放）</h3>
+<table>
+<thead>
+<tr>
+<th>吊车</th>
+<th>水泥罐车</th>
+<th>收割机</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img alt="吊车" src="../img/new-assets/vehicle_crane.jpg"/></td>
+<td><img alt="水泥罐车" src="../img/new-assets/vehicle_cement_mixer.jpg"/></td>
+<td><img alt="收割机" src="../img/new-assets/vehicle_harvester.jpg"/></td>
+</tr>
+<tr>
+<td><strong>洒水车</strong></td>
+<td><strong>垃圾清运车</strong></td>
+<td><strong>路面清扫车</strong></td>
+</tr>
+<tr>
+<td><img alt="洒水车" src="../img/new-assets/vehicle_sprinkler_truck.jpg"/></td>
+<td><img alt="垃圾清运车" src="../img/new-assets/vehicle_garbage_truck.jpg"/></td>
+<td><img alt="路面清扫车" src="../img/new-assets/vehicle_road_sweeper.jpg"/></td>
+</tr>
+<tr>
+<td><strong>工程车</strong></td>
+<td><strong>拉树货车</strong></td>
+<td><strong>超宽货车</strong></td>
+</tr>
+<tr>
+<td><img alt="工程车" src="../img/new-assets/vehicle_engineering_truck.jpg"/></td>
+<td><img alt="拉树货车" src="../img/new-assets/vehicle_tree_truck.jpg"/></td>
+<td><img alt="超宽货车" src="../img/new-assets/vehicle_wide_cargo_truck.jpg"/></td>
+</tr>
+</tbody>
+</table>
+<p><strong>超长货车</strong>：<img alt="超长货车" src="../img/new-assets/vehicle_long_cargo_truck.jpg"/></p>
+<h3 id="25-自动配送物流车静止--自动行驶--obb-避障">2.5 自动配送物流车（静止 / 自动行驶 / OBB 避障）</h3>
+<table>
+<thead>
+<tr>
+<th>静止近景</th>
+<th>自动行驶</th>
+<th>前方 7 m 放障碍箱后停车避让（6 s 内最小中心距 2.8 m）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img alt="配送车-静止" src="../img/new-assets/delivery_static.jpg"/></td>
+<td><img alt="配送车-行驶" src="../img/new-assets/delivery_moving.jpg"/></td>
+<td><img alt="配送车-避障" src="../img/new-assets/delivery_avoid_obstacle.jpg"/></td>
+</tr>
+</tbody>
+</table>
+<h3 id="26-悬空障碍物5-种模式">2.6 悬空障碍物（5 种模式）</h3>
+<table>
+<thead>
+<tr>
+<th>顶部悬空 <code>top</code></th>
+<th>侧向悬空 <code>side</code></th>
+<th>后向悬空 <code>rear</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img alt="顶部悬空" src="../img/new-assets/suspended_top.jpg"/></td>
+<td><img alt="侧向悬空" src="../img/new-assets/suspended_side.jpg"/></td>
+<td><img alt="后向悬空" src="../img/new-assets/suspended_rear.jpg"/></td>
+</tr>
+<tr>
+<td><strong>后备箱前向突出 <code>trunk_front</code></strong></td>
+<td><strong>后备箱侧向突出 <code>trunk_side</code></strong></td>
+<td></td>
+</tr>
+<tr>
+<td><img alt="后备箱前向突出" src="../img/new-assets/suspended_trunk_front.jpg"/></td>
+<td><img alt="后备箱侧向突出" src="../img/new-assets/suspended_trunk_side.jpg"/></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="27-翻车车辆货车侧翻--仰翻">2.7 翻车车辆（货车侧翻 / 仰翻）</h3>
+<table>
+<thead>
+<tr>
+<th>侧翻 <code>rollover=side</code></th>
+<th>仰翻 <code>rollover=upside</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img alt="货车侧翻" src="../img/new-assets/rollover_truck_side.jpg"/></td>
+<td><img alt="货车仰翻" src="../img/new-assets/rollover_truck_upside.jpg"/></td>
+</tr>
+</tbody>
+</table>
+<h3 id="28-网页入口">2.8 网页入口</h3>
+<p>新资产/新场景快捷按钮组（婴幼儿站/坐/躺、三轮车站立/侧翻、动物、农机工程车、配送物流车、悬空障碍物等），
+原「婴儿车/预期无模型」占位按钮已移除：</p>
+<p><img alt="网页新资产按钮组" src="../img/new-assets/web_ui_new_assets.jpg"/></p>
+<hr/>
+<h2 id="3-测试资产修改的方法">3. 测试资产修改的方法</h2>
+<h3 id="31-修改--新增资产content-仓库">3.1 修改 / 新增资产（Content 仓库）</h3>
+<ol>
+<li>在 <code>OpenHUTB/Content</code> 仓库 <code>Content/Carla/Static/Props/&lt;资产目录&gt;/</code> 下放入导出的
+   <code>SM_*.uasset</code>、材质/贴图（保持原相对目录，如 <code>Materials/</code>、<code>Textures/</code>）。</li>
+<li>资产目录遵循现有约定：<code>Content/Carla/Static/Props/&lt;分组&gt;/</code>，贴图与材质放在同组目录内，
+   LFS 跟踪由仓库根 <code>.gitattributes</code> 统一处理（<code>filter=lfs</code>），不要手工改写。</li>
+<li>本地 cook 后部署到运行时：</li>
+<li>将修改的 <code>Content/Carla/Static/Props/&lt;资产目录&gt;</code> 同步到 UE 4.26 cook 工程（本机 <code>D:/propscook/Content/Carla/Static/Props/</code>）；</li>
+<li>用 UE 4.26 对 <code>propscook</code> 工程执行 Cook，产物位于 <code>Saved/Cooked/.../Content/Carla/Static/Props/&lt;资产目录&gt;</code>；</li>
+<li>把 cook 产物覆盖到仿真器运行目录 <code>CARLA_0.9.16/CarlaUE4/Content/Carla/Static/Props/&lt;资产目录&gt;</code>；</li>
+<li>重启 CARLA 服务端（<code>CarlaUE4.exe</code>）后再验证。</li>
+<li>蓝图名必须与 §1 表一致（<code>static.prop.&lt;资产名&gt;</code>）；<strong>改名或新增资产时</strong>同步修改
+   <code>llm/new_assets_ext.py</code> 的 <code>_NEW_PROP_BLUEPRINTS</code>（必要时补充
+   <code>_SPECIAL_VEHICLE_PROP_ALIASES</code> / <code>_TRICYCLE_PROP_ALIASES</code> / <code>scenario_infant</code> 的 <code>pose_map</code>）。</li>
+</ol>
+<h3 id="32-蓝图存在性检查不启动-web-服务">3.2 蓝图存在性检查（不启动 Web 服务）</h3>
+<div class="highlight"><pre><span></span><code><span class="kn">import</span> <span class="nn">carla</span>
+<span class="n">world</span> <span class="o">=</span> <span class="n">carla</span><span class="o">.</span><span class="n">Client</span><span class="p">(</span><span class="s1">'localhost'</span><span class="p">,</span> <span class="mi">2000</span><span class="p">)</span><span class="o">.</span><span class="n">get_world</span><span class="p">()</span>
+<span class="n">lib</span> <span class="o">=</span> <span class="n">world</span><span class="o">.</span><span class="n">get_blueprint_library</span><span class="p">()</span>
+<span class="k">for</span> <span class="n">bp</span> <span class="ow">in</span> <span class="p">[</span><span class="s1">'static.prop.dog_model_dogstand'</span><span class="p">,</span> <span class="s1">'static.prop.baby_model_tangxia'</span><span class="p">,</span>
+           <span class="s1">'static.prop.tricycle_sanlunche'</span><span class="p">,</span> <span class="s1">'static.prop.crane_vehicle__qizhongji'</span><span class="p">,</span>
+           <span class="s1">'static.prop.delivery_vehicle_vehicle_zidongpeisongwuliuche'</span><span class="p">]:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">bp</span><span class="p">,</span> <span class="s1">'-&gt;'</span><span class="p">,</span> <span class="nb">bool</span><span class="p">(</span><span class="n">lib</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="n">bp</span><span class="p">)))</span>
+</code></pre></div>
+<h3 id="33-web-页面--http-工具验证">3.3 Web 页面 / HTTP 工具验证</h3>
+<p>启动主分支服务后（<code>http://localhost:3000/</code>），可点按钮，也可直接调用 <code>/tool</code>：</p>
+<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-s<span class="w"> </span>http://127.0.0.1:3000/tool<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--data-urlencode<span class="w"> </span><span class="s2">"tool=spawn_prop"</span><span class="w"> </span>--data-urlencode<span class="w"> </span><span class="s1">'args={"query":"dog"}'</span>
+curl<span class="w"> </span>-s<span class="w"> </span>http://127.0.0.1:3000/tool<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--data-urlencode<span class="w"> </span><span class="s2">"tool=scenario_infant"</span><span class="w"> </span>--data-urlencode<span class="w"> </span><span class="s1">'args={"pose":"lie"}'</span>
+curl<span class="w"> </span>-s<span class="w"> </span>http://127.0.0.1:3000/tool<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--data-urlencode<span class="w"> </span><span class="s2">"tool=spawn_special_vehicle"</span><span class="w"> </span>--data-urlencode<span class="w"> </span><span class="s1">'args={"vehicle_type":"delivery","moving":true}'</span>
+curl<span class="w"> </span>-s<span class="w"> </span>http://127.0.0.1:3000/tool<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--data-urlencode<span class="w"> </span><span class="s2">"tool=scenario_officer"</span><span class="w"> </span>--data-urlencode<span class="w"> </span><span class="s1">'args={"element":"stroller"}'</span>
+</code></pre></div>
+<p>预期：前三条返回 <code>✅</code> 且镜头自动切近景/跟随；最后一条返回“婴儿车场景已删除，不再生成”。</p>
+<h3 id="34-无头脚本回归推荐用于资产修改后逐项检查">3.4 无头脚本回归（推荐用于资产修改后逐项检查）</h3>
+<div class="highlight"><pre><span></span><code><span class="kn">import</span> <span class="nn">asyncio</span><span class="o">,</span> <span class="nn">sys</span>
+<span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">r</span><span class="s1">'&lt;mcp 仓库&gt;/llm'</span><span class="p">)</span>
+<span class="kn">import</span> <span class="nn">main_ai</span>
+
+<span class="k">async</span> <span class="k">def</span> <span class="nf">check</span><span class="p">():</span>
+    <span class="n">c</span> <span class="o">=</span> <span class="n">main_ai</span><span class="o">.</span><span class="n">carla_client</span>
+    <span class="k">await</span> <span class="n">c</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="s1">'localhost'</span><span class="p">,</span> <span class="mi">2000</span><span class="p">)</span>
+    <span class="n">world</span> <span class="o">=</span> <span class="n">c</span><span class="o">.</span><span class="n">world</span>
+    <span class="n">before</span> <span class="o">=</span> <span class="p">{</span><span class="n">a</span><span class="o">.</span><span class="n">id</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">world</span><span class="o">.</span><span class="n">get_actors</span><span class="p">()}</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="c1"># 1) 新资产生成 + 第一次出现是否就贴地（gap 应在 0.01~0.05 m）</span>
+        <span class="k">for</span> <span class="n">q</span> <span class="ow">in</span> <span class="p">[</span><span class="s1">'dog'</span><span class="p">,</span> <span class="s1">'baby_sit'</span><span class="p">,</span> <span class="s1">'tricycle'</span><span class="p">,</span> <span class="s1">'crane'</span><span class="p">]:</span>
+            <span class="n">props</span> <span class="o">=</span> <span class="k">await</span> <span class="n">c</span><span class="o">.</span><span class="n">spawn_props</span><span class="p">(</span><span class="n">q</span><span class="p">,</span> <span class="n">count</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+            <span class="n">a</span> <span class="o">=</span> <span class="n">props</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+            <span class="n">tf</span> <span class="o">=</span> <span class="n">a</span><span class="o">.</span><span class="n">get_transform</span><span class="p">()</span>
+            <span class="n">minz</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">z</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">a</span><span class="o">.</span><span class="n">bounding_box</span><span class="o">.</span><span class="n">get_world_vertices</span><span class="p">(</span><span class="n">tf</span><span class="p">))</span>
+            <span class="n">surf</span> <span class="o">=</span> <span class="n">main_ai</span><span class="o">.</span><span class="n">_probe_surface_z</span><span class="p">(</span><span class="n">world</span><span class="p">,</span> <span class="n">tf</span><span class="o">.</span><span class="n">location</span><span class="o">.</span><span class="n">x</span><span class="p">,</span> <span class="n">tf</span><span class="o">.</span><span class="n">location</span><span class="o">.</span><span class="n">y</span><span class="p">,</span> <span class="n">hint_z</span><span class="o">=</span><span class="n">tf</span><span class="o">.</span><span class="n">location</span><span class="o">.</span><span class="n">z</span><span class="p">)</span>
+            <span class="nb">print</span><span class="p">(</span><span class="n">q</span><span class="p">,</span> <span class="n">a</span><span class="o">.</span><span class="n">type_id</span><span class="p">,</span> <span class="s1">'gap=</span><span class="si">%.3f</span><span class="s1">'</span> <span class="o">%</span> <span class="p">(</span><span class="n">minz</span> <span class="o">-</span> <span class="n">surf</span><span class="p">))</span>
+        <span class="c1"># 2) 婴幼儿场景</span>
+        <span class="nb">print</span><span class="p">(</span><span class="k">await</span> <span class="n">c</span><span class="o">.</span><span class="n">scenario_infant</span><span class="p">(</span><span class="n">pose</span><span class="o">=</span><span class="s1">'lie'</span><span class="p">))</span>
+        <span class="c1"># 3) 三轮车</span>
+        <span class="nb">print</span><span class="p">(</span><span class="k">await</span> <span class="n">c</span><span class="o">.</span><span class="n">scenario_two_wheeler</span><span class="p">(</span><span class="s1">'tricycle'</span><span class="p">,</span> <span class="s1">'stand'</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
+        <span class="c1"># 4) 配送车自动行驶（等 4 s 看位移；前方放障碍物看 min 中心距不 &lt; 0.6 m）</span>
+        <span class="n">r</span> <span class="o">=</span> <span class="k">await</span> <span class="n">c</span><span class="o">.</span><span class="n">spawn_special_vehicle</span><span class="p">(</span><span class="s1">'delivery'</span><span class="p">,</span> <span class="n">moving</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="n">r</span><span class="p">)</span>
+        <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="s1">'scenario_tasks'</span><span class="p">,</span> <span class="p">[]):</span>
+            <span class="n">t</span><span class="o">.</span><span class="n">cancel</span><span class="p">()</span>
+        <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="s1">'view_follow_task'</span><span class="p">,</span> <span class="kc">None</span><span class="p">):</span>
+            <span class="n">c</span><span class="o">.</span><span class="n">view_follow_task</span><span class="o">.</span><span class="n">cancel</span><span class="p">()</span>
+        <span class="n">c</span><span class="o">.</span><span class="n">is_view_following</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="mf">0.5</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="p">[</span><span class="n">x</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">world</span><span class="o">.</span><span class="n">get_actors</span><span class="p">()</span> <span class="k">if</span> <span class="n">x</span><span class="o">.</span><span class="n">id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">before</span><span class="p">]:</span>
+            <span class="k">try</span><span class="p">:</span> <span class="n">a</span><span class="o">.</span><span class="n">destroy</span><span class="p">()</span>
+            <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span> <span class="k">pass</span>
+
+<span class="n">asyncio</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">check</span><span class="p">())</span>
+</code></pre></div>
+<h3 id="35-判定标准本次主分支实测结果">3.5 判定标准（本次主分支实测结果）</h3>
+<p>在 <code>Town10HD_Opt</code> 地图、同步模式 20 Hz、CARLA 0.9.16 + 已部署全部新资产的环境下，主分支代码实测：</p>
+<table>
+<thead>
+<tr>
+<th>检查项</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>17 类新/旧道具（狗站/躺、牛、羊、猪、猫、鸡、婴幼儿站/坐/躺、三轮车、载货三轮车、吊车、水泥罐车、收割机、配送车等）生成</td>
+<td>全部成功，蓝图正确</td>
+</tr>
+<tr>
+<td>首次贴地 <code>minz - surface</code></td>
+<td>全部 0.01 m（婴幼儿/道具无陷地、无悬空）</td>
+</tr>
+<tr>
+<td>婴幼儿场景（躺卧）、三轮车（站立）</td>
+<td>成功且 gap = 0.01 m</td>
+</tr>
+<tr>
+<td>婴儿车：<code>spawn_props('stroller')</code> / <code>scenario_officer('stroller')</code> / <code>spawn_prop_impl('婴儿车')</code></td>
+<td>全部拒绝（返回空 / “已删除”）</td>
+</tr>
+<tr>
+<td>配送物流车自动行驶</td>
+<td>4 s 前进 16.06 m，轨迹平滑（z 恒定 1.61），贴地 gap = 0.01 m</td>
+</tr>
+<tr>
+<td>配送车前方 7 m 放障碍箱</td>
+<td>6 s 内与障碍中心最小距离 2.8 m（未穿模，OBB 避障生效）</td>
+</tr>
+<tr>
+<td>吊车（静态车辆资产）</td>
+<td>生成于车道、gap = 0.01 m</td>
+</tr>
+<tr>
+<td>顶部悬空障碍物</td>
+<td>离地 5.0 m 悬空成功</td>
+</tr>
+<tr>
+<td>仰翻货车（<code>rollover='upside'</code>）</td>
+<td>roll=180°，翻转后最低点 gap = 0.03 m</td>
+</tr>
+<tr>
+<td>Web 界面</td>
+<td>婴幼儿/物流车/悬空/三轮车新按钮存在；婴儿车按钮已移除</td>
+</tr>
+<tr>
+<td>工具 schema / 快速意图</td>
+<td><code>scenario_infant</code>、<code>scenario_suspended_obstacle</code> 已注册；<code>spawn_prop</code> 不再限制枚举；“婴幼儿坐姿/生成配送车/放一只狗”命中本地意图</td>
+</tr>
+<tr>
+<td>测试后清理</td>
+<td>自建 actors 全部销毁，剩余 0</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>贴地检查时若同一位置上方有其他道具（如 2.7 m 高的水泥罐车），深度探针会先打到上方道具，
+造成 <code>gap</code> 为负的假象；请像 2.4 示例那样单独生成少量道具后再测，或用 <code>_waypoint_z</code> 作参考。</p>
+</blockquote>
+<hr/>
+<h2 id="4-提交方式">4. 提交方式</h2>
+<ul>
+<li><strong>资产（工蜂 Content）</strong>：<code>feature/add-custom-static-props</code> 分支，Git LFS 上传更新后的 uasset/材质/README，
+  向 <code>OpenHUTB/Content</code> 的 <code>master</code> 提 MR。</li>
+<li><strong>代码（GitHub mcp）</strong>：分支 <code>feature/new-assets-and-stability</code>，包含 <code>llm/main_ai.py</code>（末尾扩展加载）、
+  <code>llm/new_assets_ext.py</code>、本页文档与 <code>mkdocs.yml</code> 导航项，向 <code>OpenHUTB/mcp</code> 的 <code>main</code> 提 PR。</li>
+<li>提交前本地验证文档：<code>python -m mkdocs build --strict</code>（或 <code>mkdocs build</code>）。</li>
+</ul>
+<p>常用改动自检命令：</p>
+<div class="highlight"><pre><span></span><code>python<span class="w"> </span>-c<span class="w"> </span><span class="s2">"import ast; ast.parse(open('llm/main_ai.py', encoding='utf-8').read())"</span>
+python<span class="w"> </span>-c<span class="w"> </span><span class="s2">"import ast; ast.parse(open('llm/new_assets_ext.py', encoding='utf-8').read())"</span>
+python<span class="w"> </span>-m<span class="w"> </span>mkdocs<span class="w"> </span>build
+</code></pre></div></div>
+</div>
+</div><footer>
+<div aria-label="Footer Navigation" class="rst-footer-buttons" role="navigation">
+<a class="btn btn-neutral float-left" href="../scenario/" title="场景生成"><span class="icon icon-circle-arrow-left"></span> 前一页</a>
+<a class="btn btn-neutral float-right" href="../road/" title="路网生成">后一页 <span class="icon icon-circle-arrow-right"></span></a>
+</div>
+<hr>
+<div role="contentinfo">
+<!-- Copyright etc -->
+<p>OpenHUTB 版权所有 © 2026</p>
+</div>
+</hr></footer>
+</div>
+</div>
+</section>
+</div>
+<div aria-label="Versions" class="rst-versions" role="note">
+<span class="rst-current-version" data-toggle="rst-current-version">
+<span>
+<a href="https://github.com/OpenHUTB/template" style="color: #fcfcfc">OpenHUTB</a>
+</span>
+<span><a href="../scenario/" style="color: #fcfcfc">« 前一页</a></span>
+<span><a href="../road/" style="color: #fcfcfc">后一页 »</a></span>
+</span>
+</div>
+<script src="../js/jquery-3.6.0.min.js"></script>
+<script>var base_url = "..";</script>
+<script src="../js/theme_extra.js"></script>
+<script src="../js/theme.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.4/MathJax.js?config=TeX-AMS-MML_HTMLorMML"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/raphael/2.2.7/raphael.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/underscore.js/1.8.3/underscore-min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/js-sequence-diagrams/1.0.6/sequence-diagram-min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/flowchart/1.6.5/flowchart.min.js"></script>
+<script src="../js/umlconvert.js"></script>
+<script src="../search/main.js"></script>
+<script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+</body>
+</html>

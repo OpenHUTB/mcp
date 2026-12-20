@@ -11765,6 +11765,20 @@ async def spawn_vehicle_param(
         app_logger.error(f"❌ spawn_vehicle_param 异常: {e}")
         return f"❌ 生成失败: {str(e)}"
 
+# ---- 新资产与稳定性扩展（Content 自定义静态资产 / 贴地 / 避障 / 平滑相机等）----
+# 以同一全局命名空间加载，等价于把该文件内容追加在本文件末尾；未找到扩展文件时保持原功能。
+try:
+    _ext_path = str(current_dir / "new_assets_ext.py")
+    if os.path.exists(_ext_path):
+        with open(_ext_path, "r", encoding="utf-8") as _ext_f:
+            exec(compile(_ext_f.read(), _ext_path, "exec"), globals())
+        app_logger.info("✅ 已加载新资产扩展 new_assets_ext.py")
+    else:
+        app_logger.warning("⚠️ 未找到 new_assets_ext.py，新资产/稳定性扩展未启用")
+except Exception as _ext_e:
+    app_logger.error(f"❌ 加载 new_assets_ext.py 失败: {_ext_e}")
+
+
 if __name__ == "__main__":
     main()
 

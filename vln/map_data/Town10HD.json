@@ -1,0 +1,2499 @@
+{
+  "schema_version": 1,
+  "map": "Town10HD",
+  "district": "澄湾城区",
+  "addressing": "fictional_scene_addresses",
+  "coordinate_systems": {
+    "image_px": {
+      "order": [
+        "x",
+        "y"
+      ],
+      "origin": "top_left",
+      "x": "right",
+      "y": "down"
+    },
+    "carla_world_m": {
+      "order": [
+        "x",
+        "y",
+        "z"
+      ],
+      "handedness": "left",
+      "z": "up",
+      "unit": "m"
+    }
+  },
+  "calibration": {
+    "reference_image": {
+      "file": "../Town10HD_全景俯视图.png",
+      "sha256": "5da5d3ca45ef44bbeb989c85d9e33e9d0ab65f8b2c61ee39da2552973cfb7104",
+      "size_px": [
+        4096,
+        4096
+      ]
+    },
+    "registration": {
+      "matching_features": 1636,
+      "p95_error_at_2048_px": 1.214
+    },
+    "upper_camera_carla_m": [
+      95.0,
+      1.0,
+      1060.0
+    ],
+    "upper_camera_horizontal_fov_deg": 44.0,
+    "depth_captures": {
+      "lower": {
+        "carla_world_location_m": [
+          95.0,
+          1.0,
+          750.0
+        ],
+        "pitch_yaw_roll_deg": [
+          -90.0,
+          0.0,
+          0.0
+        ],
+        "width": 2048,
+        "height": 2048,
+        "horizontal_fov_deg": 70,
+        "carla_frame": 23134,
+        "carla_server_version": "d0c3fd7"
+      },
+      "upper": {
+        "carla_world_location_m": [
+          95.0,
+          1.0,
+          1060.0
+        ],
+        "pitch_yaw_roll_deg": [
+          -90.0,
+          0.0,
+          0.0
+        ],
+        "width": 2048,
+        "height": 2048,
+        "horizontal_fov_deg": 44,
+        "carla_frame": 32445,
+        "carla_server_version": "d0c3fd7"
+      }
+    },
+    "ray_depth_agreement": {
+      "count": 31,
+      "threshold_m": 2,
+      "median_z_difference_m": 0.554
+    },
+    "depth_pair_agreement": {
+      "count": 22,
+      "threshold_m": 2,
+      "median_z_difference_m": 0.499
+    }
+  },
+  "places": [
+    {
+      "id": "T10-A01",
+      "name": "远帆广场1号楼",
+      "aliases": [
+        "A01"
+      ],
+      "category": "building",
+      "address": "澄湾城区远帆广场1号楼",
+      "address_kind": "building_number",
+      "parent_id": "T10-P25",
+      "zone": "远帆广场",
+      "position": {
+        "image_px": [
+          1048,
+          804
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          322.46,
+          -181.83,
+          132.79
+        ],
+        "world_status": "rendered_surface_upper"
+      }
+    },
+    {
+      "id": "T10-A02",
+      "name": "远帆广场2号楼",
+      "aliases": [
+        "A02"
+      ],
+      "category": "building",
+      "address": "澄湾城区远帆广场2号楼",
+      "address_kind": "building_number",
+      "parent_id": "T10-P25",
+      "zone": "远帆广场",
+      "position": {
+        "image_px": [
+          1140,
+          644
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          360.59,
+          -170.73,
+          100.78
+        ],
+        "world_status": "rendered_surface_upper"
+      }
+    },
+    {
+      "id": "T10-A03",
+      "name": "远帆广场3号楼",
+      "aliases": [
+        "A03"
+      ],
+      "category": "building",
+      "address": "澄湾城区远帆广场3号楼",
+      "address_kind": "building_number",
+      "parent_id": "T10-P25",
+      "zone": "远帆广场",
+      "position": {
+        "image_px": [
+          1296,
+          676
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          360.11,
+          -144.27,
+          80.17
+        ],
+        "world_status": "rendered_surface_upper"
+      }
+    },
+    {
+      "id": "T10-A04",
+      "name": "远帆广场4号楼",
+      "aliases": [
+        "A04"
+      ],
+      "category": "building",
+      "address": "澄湾城区远帆广场4号楼",
+      "address_kind": "building_number",
+      "parent_id": "T10-P25",
+      "zone": "远帆广场",
+      "position": {
+        "image_px": [
+          1440,
+          688
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          361.55,
+          -118.11,
+          66.17
+        ],
+        "world_status": "rendered_surface_upper"
+      }
+    },
+    {
+      "id": "T10-A05",
+      "name": "远帆大厦",
+      "aliases": [
+        "A05",
+        "远帆广场5号楼"
+      ],
+      "category": "building",
+      "address": "澄湾城区远帆广场5号楼",
+      "address_kind": "building_number",
+      "parent_id": "T10-P25",
+      "zone": "远帆广场",
+      "position": {
+        "image_px": [
+          1432,
+          804
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          309.52,
+          -105.18,
+          185.57
+        ],
+        "world_status": "depth_and_collision"
+      }
+    },
+    {
+      "id": "T10-A06",
+      "name": "远帆广场6号楼",
+      "aliases": [
+        "A06"
+      ],
+      "category": "building",
+      "address": "澄湾城区远帆广场6号楼",
+      "address_kind": "building_number",
+      "parent_id": "T10-P25",
+      "zone": "远帆广场",
+      "position": {
+        "image_px": [
+          960,
+          1288
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          234.37,
+          -198.56,
+          129.83
+        ],
+        "world_status": "rendered_surface_upper"
+      }
+    },
+    {
+      "id": "T10-A07",
+      "name": "远帆广场7号楼",
+      "aliases": [
+        "A07"
+      ],
+      "category": "building",
+      "address": "澄湾城区远帆广场7号楼",
+      "address_kind": "building_number",
+      "parent_id": "T10-P25",
+      "zone": "远帆广场",
+      "position": {
+        "image_px": [
+          1368,
+          1332
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          230.86,
+          -128.02,
+          97.54
+        ],
+        "world_status": "depth_and_collision"
+      }
+    },
+    {
+      "id": "T10-A08",
+      "name": "远帆广场8号楼",
+      "aliases": [
+        "A08"
+      ],
+      "category": "building",
+      "address": "澄湾城区远帆广场8号楼",
+      "address_kind": "building_number",
+      "parent_id": "T10-P25",
+      "zone": "远帆广场",
+      "position": {
+        "image_px": [
+          1776,
+          1200
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          255.92,
+          -50.55,
+          97.54
+        ],
+        "world_status": "depth_and_collision"
+      }
+    },
+    {
+      "id": "T10-A09",
+      "name": "远帆广场9号楼",
+      "aliases": [
+        "A09"
+      ],
+      "category": "building",
+      "address": "澄湾城区远帆广场9号楼",
+      "address_kind": "building_number",
+      "parent_id": "T10-P25",
+      "zone": "远帆广场",
+      "position": {
+        "image_px": [
+          972,
+          1544
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          191.02,
+          -204.1,
+          93.33
+        ],
+        "world_status": "rendered_surface_upper"
+      }
+    },
+    {
+      "id": "T10-B01",
+      "name": "云栖大厦",
+      "aliases": [
+        "B01",
+        "云栖广场1号楼"
+      ],
+      "category": "building",
+      "address": "澄湾城区云栖广场1号楼",
+      "address_kind": "building_number",
+      "parent_id": "T10-P26",
+      "zone": "云栖广场与文化中心",
+      "position": {
+        "image_px": [
+          2116,
+          984
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          281.14,
+          12.99,
+          172.82
+        ],
+        "world_status": "rendered_surface_upper"
+      }
+    },
+    {
+      "id": "T10-B02",
+      "name": "云栖广场2号楼",
+      "aliases": [
+        "B02"
+      ],
+      "category": "building",
+      "address": "澄湾城区云栖广场2号楼",
+      "address_kind": "building_number",
+      "parent_id": "T10-P26",
+      "zone": "云栖广场与文化中心",
+      "position": {
+        "image_px": [
+          2532,
+          1076
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          290.67,
+          98.58,
+          39.08
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-B03",
+      "name": "观澜塔",
+      "aliases": [
+        "B03",
+        "云栖广场3号楼"
+      ],
+      "category": "building",
+      "address": "澄湾城区云栖广场3号楼",
+      "address_kind": "building_number",
+      "parent_id": "T10-P26",
+      "zone": "云栖广场与文化中心",
+      "position": {
+        "image_px": [
+          2576,
+          672
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          350.24,
+          99.06,
+          119.4
+        ],
+        "world_status": "depth_and_collision"
+      }
+    },
+    {
+      "id": "T10-B04",
+      "name": "云栖广场4号楼",
+      "aliases": [
+        "B04"
+      ],
+      "category": "building",
+      "address": "澄湾城区云栖广场4号楼",
+      "address_kind": "building_number",
+      "parent_id": "T10-P26",
+      "zone": "云栖广场与文化中心",
+      "position": {
+        "image_px": [
+          2820,
+          1056
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          286.33,
+          150.07,
+          81.84
+        ],
+        "world_status": "rendered_surface_upper"
+      }
+    },
+    {
+      "id": "T10-B05",
+      "name": "云栖广场5号楼",
+      "aliases": [
+        "B05"
+      ],
+      "category": "building",
+      "address": "澄湾城区云栖广场5号楼",
+      "address_kind": "building_number",
+      "parent_id": "T10-P26",
+      "zone": "云栖广场与文化中心",
+      "position": {
+        "image_px": [
+          3112,
+          992
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          298.69,
+          206.41,
+          81.83
+        ],
+        "world_status": "rendered_surface_upper"
+      }
+    },
+    {
+      "id": "T10-B06",
+      "name": "云栖广场6号楼",
+      "aliases": [
+        "B06"
+      ],
+      "category": "building",
+      "address": "澄湾城区云栖广场6号楼",
+      "address_kind": "building_number",
+      "parent_id": "T10-P26",
+      "zone": "云栖广场与文化中心",
+      "position": {
+        "image_px": [
+          2796,
+          1444
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          217.37,
+          152.76,
+          32.21
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-B07",
+      "name": "澄湾文化中心",
+      "aliases": [
+        "B07",
+        "澄湾环路2号",
+        "文化中心",
+        "文化馆",
+        "澄湾文化馆"
+      ],
+      "category": "building",
+      "address": "澄湾城区澄湾环路2号",
+      "address_kind": "building_number",
+      "parent_id": "T10-R01",
+      "zone": "云栖广场与文化中心",
+      "position": {
+        "image_px": [
+          2172,
+          1596
+        ],
+        "role": "building_center_reference",
+        "carla_world_m": [
+          189.37,
+          27.02,
+          0.56
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-B08",
+      "name": "澄湾环路4号",
+      "aliases": [
+        "B08"
+      ],
+      "category": "building",
+      "address": "澄湾城区澄湾环路4号",
+      "address_kind": "building_number",
+      "parent_id": "T10-R01",
+      "zone": "云栖广场与文化中心",
+      "position": {
+        "image_px": [
+          2668,
+          1636
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          178.18,
+          126.41,
+          35.48
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-C01",
+      "name": "澄湾环路28号1座",
+      "aliases": [
+        "C01"
+      ],
+      "category": "building",
+      "address": "澄湾城区澄湾环路28号1座",
+      "address_kind": "building_number",
+      "parent_id": "T10-R01",
+      "zone": "澄湾环路西侧",
+      "position": {
+        "image_px": [
+          1400,
+          1776
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          144.78,
+          -117.72,
+          130.6
+        ],
+        "world_status": "rendered_surface_upper"
+      }
+    },
+    {
+      "id": "T10-C02",
+      "name": "澄湾环路28号2座",
+      "aliases": [
+        "C02"
+      ],
+      "category": "building",
+      "address": "澄湾城区澄湾环路28号2座",
+      "address_kind": "building_number",
+      "parent_id": "T10-R01",
+      "zone": "澄湾环路西侧",
+      "position": {
+        "image_px": [
+          1404,
+          1972
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          108.85,
+          -116.99,
+          130.6
+        ],
+        "world_status": "rendered_surface_upper"
+      }
+    },
+    {
+      "id": "T10-C03",
+      "name": "澄湾环路26号",
+      "aliases": [
+        "C03"
+      ],
+      "category": "building",
+      "address": "澄湾城区澄湾环路26号",
+      "address_kind": "building_number",
+      "parent_id": "T10-R01",
+      "zone": "澄湾环路西侧",
+      "position": {
+        "image_px": [
+          1476,
+          2160
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          74.03,
+          -105.53,
+          115.17
+        ],
+        "world_status": "rendered_surface_upper"
+      }
+    },
+    {
+      "id": "T10-C04",
+      "name": "澄湾环路26号后楼",
+      "aliases": [
+        "C04"
+      ],
+      "category": "building",
+      "address": "澄湾城区澄湾环路26号后楼",
+      "address_kind": "building_number",
+      "parent_id": "T10-R01",
+      "zone": "澄湾环路西侧",
+      "position": {
+        "image_px": [
+          1248,
+          2092
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          85.85,
+          -163.43,
+          17.52
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-C05",
+      "name": "澄湾环路24号",
+      "aliases": [
+        "C05"
+      ],
+      "category": "building",
+      "address": "澄湾城区澄湾环路24号",
+      "address_kind": "building_number",
+      "parent_id": "T10-R01",
+      "zone": "澄湾环路西侧",
+      "position": {
+        "image_px": [
+          1476,
+          2344
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          41.89,
+          -101.38,
+          151.98
+        ],
+        "world_status": "rendered_surface_upper"
+      }
+    },
+    {
+      "id": "T10-C06",
+      "name": "澄湾环路22号",
+      "aliases": [
+        "C06"
+      ],
+      "category": "building",
+      "address": "澄湾城区澄湾环路22号",
+      "address_kind": "building_number",
+      "parent_id": "T10-R01",
+      "zone": "澄湾环路西侧",
+      "position": {
+        "image_px": [
+          1348,
+          2544
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          5.15,
+          -125.59,
+          142.69
+        ],
+        "world_status": "rendered_surface_upper"
+      }
+    },
+    {
+      "id": "T10-C07",
+      "name": "澄湾环路22号后楼",
+      "aliases": [
+        "C07"
+      ],
+      "category": "building",
+      "address": "澄湾城区澄湾环路22号后楼",
+      "address_kind": "building_number",
+      "parent_id": "T10-R01",
+      "zone": "澄湾环路西侧",
+      "position": {
+        "image_px": [
+          1176,
+          2596
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          -17.67,
+          -178.03,
+          18.7
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-C08",
+      "name": "澄湾环路20号1座",
+      "aliases": [
+        "C08"
+      ],
+      "category": "building",
+      "address": "澄湾城区澄湾环路20号1座",
+      "address_kind": "building_number",
+      "parent_id": "T10-R01",
+      "zone": "澄湾环路西侧",
+      "position": {
+        "image_px": [
+          1352,
+          2876
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          -52.57,
+          -122.89,
+          157.1
+        ],
+        "world_status": "rendered_surface_upper"
+      }
+    },
+    {
+      "id": "T10-C09",
+      "name": "澄湾环路20号2座",
+      "aliases": [
+        "C09"
+      ],
+      "category": "building",
+      "address": "澄湾城区澄湾环路20号2座",
+      "address_kind": "building_number",
+      "parent_id": "T10-R01",
+      "zone": "澄湾环路西侧",
+      "position": {
+        "image_px": [
+          1468,
+          2736
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          -32.25,
+          -106.11,
+          123.13
+        ],
+        "world_status": "rendered_surface_upper"
+      }
+    },
+    {
+      "id": "T10-D01",
+      "name": "澄湾环路3号",
+      "aliases": [
+        "D01"
+      ],
+      "category": "building",
+      "address": "澄湾城区澄湾环路3号",
+      "address_kind": "building_number",
+      "parent_id": "T10-R01",
+      "zone": "长青街与文澜街",
+      "position": {
+        "image_px": [
+          1888,
+          2136
+        ],
+        "role": "building_center_reference",
+        "carla_world_m": [
+          76.51,
+          -32.34,
+          0.71
+        ],
+        "world_status": "depth_and_collision"
+      }
+    },
+    {
+      "id": "T10-D02",
+      "name": "长青街1号1座",
+      "aliases": [
+        "D02"
+      ],
+      "category": "building",
+      "address": "澄湾城区长青街1号1座",
+      "address_kind": "building_number",
+      "parent_id": "T10-R02",
+      "zone": "长青街与文澜街",
+      "position": {
+        "image_px": [
+          1932,
+          2244
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          54.89,
+          -22.58,
+          25.18
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-D03",
+      "name": "长青街1号2座",
+      "aliases": [
+        "D03"
+      ],
+      "category": "building",
+      "address": "澄湾城区长青街1号2座",
+      "address_kind": "building_number",
+      "parent_id": "T10-R02",
+      "zone": "长青街与文澜街",
+      "position": {
+        "image_px": [
+          1932,
+          2368
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          30.43,
+          -22.28,
+          38.62
+        ],
+        "world_status": "depth_and_collision"
+      }
+    },
+    {
+      "id": "T10-D04",
+      "name": "长青街1号3座",
+      "aliases": [
+        "D04"
+      ],
+      "category": "building",
+      "address": "澄湾城区长青街1号3座",
+      "address_kind": "building_number",
+      "parent_id": "T10-R02",
+      "zone": "长青街与文澜街",
+      "position": {
+        "image_px": [
+          1932,
+          2480
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          7.86,
+          -22.28,
+          38.62
+        ],
+        "world_status": "depth_and_collision"
+      }
+    },
+    {
+      "id": "T10-D05",
+      "name": "长青街1号4座",
+      "aliases": [
+        "D05"
+      ],
+      "category": "building",
+      "address": "澄湾城区长青街1号4座",
+      "address_kind": "building_number",
+      "parent_id": "T10-R02",
+      "zone": "长青街与文澜街",
+      "position": {
+        "image_px": [
+          1932,
+          2600
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          -16.32,
+          -22.28,
+          38.62
+        ],
+        "world_status": "depth_and_collision"
+      }
+    },
+    {
+      "id": "T10-D06",
+      "name": "长青街2号",
+      "aliases": [
+        "D06"
+      ],
+      "category": "building",
+      "address": "澄湾城区长青街2号",
+      "address_kind": "building_number",
+      "parent_id": "T10-R02",
+      "zone": "长青街与文澜街",
+      "position": {
+        "image_px": [
+          2272,
+          2148
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          74.45,
+          46.92,
+          23.04
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-D07",
+      "name": "长青街4号",
+      "aliases": [
+        "D07"
+      ],
+      "category": "building",
+      "address": "澄湾城区长青街4号",
+      "address_kind": "building_number",
+      "parent_id": "T10-R02",
+      "zone": "长青街与文澜街",
+      "position": {
+        "image_px": [
+          2276,
+          2452
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          14.12,
+          46.69,
+          46.37
+        ],
+        "world_status": "depth_and_collision"
+      }
+    },
+    {
+      "id": "T10-D08",
+      "name": "长青里1号楼",
+      "aliases": [
+        "D08",
+        "文澜街3号长青里1号楼"
+      ],
+      "category": "building",
+      "address": "澄湾城区文澜街3号长青里1号楼",
+      "address_kind": "building_number",
+      "parent_id": "T10-P02",
+      "zone": "长青街与文澜街",
+      "position": {
+        "image_px": [
+          2480,
+          2432
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          16.14,
+          89.7,
+          20.34
+        ],
+        "world_status": "depth_and_collision"
+      }
+    },
+    {
+      "id": "T10-D09",
+      "name": "长青里2号楼",
+      "aliases": [
+        "D09",
+        "文澜街3号长青里2号楼"
+      ],
+      "category": "building",
+      "address": "澄湾城区文澜街3号长青里2号楼",
+      "address_kind": "building_number",
+      "parent_id": "T10-P02",
+      "zone": "长青街与文澜街",
+      "position": {
+        "image_px": [
+          2556,
+          2220
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          59.49,
+          105.7,
+          16.27
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-D10",
+      "name": "文澜街2号",
+      "aliases": [
+        "D10"
+      ],
+      "category": "building",
+      "address": "澄湾城区文澜街2号",
+      "address_kind": "building_number",
+      "parent_id": "T10-R03",
+      "zone": "长青街与文澜街",
+      "position": {
+        "image_px": [
+          1972,
+          2864
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          -69.62,
+          -14.23,
+          37.95
+        ],
+        "world_status": "depth_and_collision"
+      }
+    },
+    {
+      "id": "T10-D11",
+      "name": "文澜街4号",
+      "aliases": [
+        "D11"
+      ],
+      "category": "building",
+      "address": "澄湾城区文澜街4号",
+      "address_kind": "building_number",
+      "parent_id": "T10-R03",
+      "zone": "长青街与文澜街",
+      "position": {
+        "image_px": [
+          2368,
+          2896
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          -78.14,
+          66.4,
+          25.64
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-E01",
+      "name": "澄湾环路6号临湾坊1号楼",
+      "aliases": [
+        "E01"
+      ],
+      "category": "building",
+      "address": "澄湾城区澄湾环路6号临湾坊1号楼",
+      "address_kind": "building_number",
+      "parent_id": "T10-P27",
+      "zone": "临湾坊与环路东侧",
+      "position": {
+        "image_px": [
+          2924,
+          1672
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          170.23,
+          176.58,
+          44.55
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-E02",
+      "name": "澄湾环路6号临湾坊2号楼",
+      "aliases": [
+        "E02"
+      ],
+      "category": "building",
+      "address": "澄湾城区澄湾环路6号临湾坊2号楼",
+      "address_kind": "building_number",
+      "parent_id": "T10-P27",
+      "zone": "临湾坊与环路东侧",
+      "position": {
+        "image_px": [
+          3164,
+          1672
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          170.23,
+          224.66,
+          44.55
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-E03",
+      "name": "澄湾环路6号临湾坊3号楼",
+      "aliases": [
+        "E03"
+      ],
+      "category": "building",
+      "address": "澄湾城区澄湾环路6号临湾坊3号楼",
+      "address_kind": "building_number",
+      "parent_id": "T10-P27",
+      "zone": "临湾坊与环路东侧",
+      "position": {
+        "image_px": [
+          2876,
+          1852
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          134.71,
+          169.28,
+          30.41
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-E04",
+      "name": "澄湾环路6号临湾坊4号楼",
+      "aliases": [
+        "E04"
+      ],
+      "category": "building",
+      "address": "澄湾城区澄湾环路6号临湾坊4号楼",
+      "address_kind": "building_number",
+      "parent_id": "T10-P27",
+      "zone": "临湾坊与环路东侧",
+      "position": {
+        "image_px": [
+          3000,
+          1996
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          105.57,
+          196.48,
+          19.65
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-E05",
+      "name": "澄湾环路6号临湾坊5号楼",
+      "aliases": [
+        "E05"
+      ],
+      "category": "building",
+      "address": "澄湾城区澄湾环路6号临湾坊5号楼",
+      "address_kind": "building_number",
+      "parent_id": "T10-P27",
+      "zone": "临湾坊与环路东侧",
+      "position": {
+        "image_px": [
+          3184,
+          1948
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          115.43,
+          234.25,
+          19.65
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-E06",
+      "name": "澄湾环路6号临湾坊6号楼",
+      "aliases": [
+        "E06"
+      ],
+      "category": "building",
+      "address": "澄湾城区澄湾环路6号临湾坊6号楼",
+      "address_kind": "building_number",
+      "parent_id": "T10-P27",
+      "zone": "临湾坊与环路东侧",
+      "position": {
+        "image_px": [
+          2824,
+          2052
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          94.08,
+          160.15,
+          21.04
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-E07",
+      "name": "澄湾环路6号临湾坊7号楼",
+      "aliases": [
+        "E07"
+      ],
+      "category": "building",
+      "address": "澄湾城区澄湾环路6号临湾坊7号楼",
+      "address_kind": "building_number",
+      "parent_id": "T10-P27",
+      "zone": "临湾坊与环路东侧",
+      "position": {
+        "image_px": [
+          2896,
+          2160
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          71.95,
+          174.91,
+          21.04
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-E08",
+      "name": "澄湾环路6号临湾坊8号楼",
+      "aliases": [
+        "E08"
+      ],
+      "category": "building",
+      "address": "澄湾城区澄湾环路6号临湾坊8号楼",
+      "address_kind": "building_number",
+      "parent_id": "T10-P27",
+      "zone": "临湾坊与环路东侧",
+      "position": {
+        "image_px": [
+          3056,
+          2216
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          60.42,
+          207.98,
+          19.65
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-E09",
+      "name": "澄湾环路6号临湾坊9号楼",
+      "aliases": [
+        "E09"
+      ],
+      "category": "building",
+      "address": "澄湾城区澄湾环路6号临湾坊9号楼",
+      "address_kind": "building_number",
+      "parent_id": "T10-P27",
+      "zone": "临湾坊与环路东侧",
+      "position": {
+        "image_px": [
+          3188,
+          2224
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          58.78,
+          235.07,
+          19.65
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-E10",
+      "name": "澄湾环路6号临湾坊10号楼",
+      "aliases": [
+        "E10"
+      ],
+      "category": "building",
+      "address": "澄湾城区澄湾环路6号临湾坊10号楼",
+      "address_kind": "building_number",
+      "parent_id": "T10-P27",
+      "zone": "临湾坊与环路东侧",
+      "position": {
+        "image_px": [
+          2860,
+          2292
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          44.66,
+          168.29,
+          16.27
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-E11",
+      "name": "澄湾环路6号临湾坊11号楼",
+      "aliases": [
+        "E11"
+      ],
+      "category": "building",
+      "address": "澄湾城区澄湾环路6号临湾坊11号楼",
+      "address_kind": "building_number",
+      "parent_id": "T10-P27",
+      "zone": "临湾坊与环路东侧",
+      "position": {
+        "image_px": [
+          3352,
+          2416
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          18.55,
+          271.65,
+          8.31
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-E12",
+      "name": "澄湾环路6号临湾坊12号楼1座",
+      "aliases": [
+        "E12"
+      ],
+      "category": "building",
+      "address": "澄湾城区澄湾环路6号临湾坊12号楼1座",
+      "address_kind": "building_number",
+      "parent_id": "T10-P27",
+      "zone": "临湾坊与环路东侧",
+      "position": {
+        "image_px": [
+          3260,
+          2584
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          -16.31,
+          252.56,
+          8.31
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-E13",
+      "name": "澄湾环路6号临湾坊12号楼2座",
+      "aliases": [
+        "E13"
+      ],
+      "category": "building",
+      "address": "澄湾城区澄湾环路6号临湾坊12号楼2座",
+      "address_kind": "building_number",
+      "parent_id": "T10-P27",
+      "zone": "临湾坊与环路东侧",
+      "position": {
+        "image_px": [
+          3368,
+          2636
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          -26.08,
+          272.7,
+          17.02
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-E14",
+      "name": "澄湾环路6号临湾坊13号楼",
+      "aliases": [
+        "E14"
+      ],
+      "category": "building",
+      "address": "澄湾城区澄湾环路6号临湾坊13号楼",
+      "address_kind": "building_number",
+      "parent_id": "T10-P27",
+      "zone": "临湾坊与环路东侧",
+      "position": {
+        "image_px": [
+          3308,
+          2768
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          -53.24,
+          260.35,
+          17.02
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-E15",
+      "name": "澄湾环路6号临湾坊14号楼",
+      "aliases": [
+        "E15"
+      ],
+      "category": "building",
+      "address": "澄湾城区澄湾环路6号临湾坊14号楼",
+      "address_kind": "building_number",
+      "parent_id": "T10-P27",
+      "zone": "临湾坊与环路东侧",
+      "position": {
+        "image_px": [
+          3312,
+          2956
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          -90.55,
+          259.27,
+          24.68
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-E16",
+      "name": "澄湾环路8号1座",
+      "aliases": [
+        "E16"
+      ],
+      "category": "building",
+      "address": "澄湾城区澄湾环路8号1座",
+      "address_kind": "building_number",
+      "parent_id": "T10-R01",
+      "zone": "临湾坊与环路东侧",
+      "position": {
+        "image_px": [
+          2920,
+          2580
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          -13.66,
+          179.04,
+          25.63
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-E17",
+      "name": "澄湾环路8号2座",
+      "aliases": [
+        "E17"
+      ],
+      "category": "building",
+      "address": "澄湾城区澄湾环路8号2座",
+      "address_kind": "building_number",
+      "parent_id": "T10-R01",
+      "zone": "临湾坊与环路东侧",
+      "position": {
+        "image_px": [
+          3096,
+          2704
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          -40.32,
+          217.12,
+          15.14
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-E18",
+      "name": "澄湾环路8号3座",
+      "aliases": [
+        "E18"
+      ],
+      "category": "building",
+      "address": "澄湾城区澄湾环路8号3座",
+      "address_kind": "building_number",
+      "parent_id": "T10-R01",
+      "zone": "临湾坊与环路东侧",
+      "position": {
+        "image_px": [
+          2936,
+          2892
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          -79.07,
+          184.14,
+          15.14
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-F01",
+      "name": "听潮步道1号",
+      "aliases": [
+        "F01"
+      ],
+      "category": "building",
+      "address": "澄湾城区听潮步道1号",
+      "address_kind": "building_number",
+      "parent_id": "T10-P05",
+      "zone": "听潮步道沿岸",
+      "position": {
+        "image_px": [
+          1184,
+          3296
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          -134.41,
+          -157.67,
+          128.57
+        ],
+        "world_status": "rendered_surface_upper"
+      }
+    },
+    {
+      "id": "T10-F02",
+      "name": "海鸣塔",
+      "aliases": [
+        "F02",
+        "听潮步道3号"
+      ],
+      "category": "building",
+      "address": "澄湾城区听潮步道3号",
+      "address_kind": "building_number",
+      "parent_id": "T10-P05",
+      "zone": "听潮步道沿岸",
+      "position": {
+        "image_px": [
+          1476,
+          3128
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          -106.37,
+          -105.52,
+          115.28
+        ],
+        "world_status": "rendered_surface_upper"
+      }
+    },
+    {
+      "id": "T10-F03",
+      "name": "听潮步道5号1座",
+      "aliases": [
+        "F03"
+      ],
+      "category": "building",
+      "address": "澄湾城区听潮步道5号1座",
+      "address_kind": "building_number",
+      "parent_id": "T10-P05",
+      "zone": "听潮步道沿岸",
+      "position": {
+        "image_px": [
+          1532,
+          3364
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          -164.22,
+          -100.51,
+          61.89
+        ],
+        "world_status": "rendered_surface_upper"
+      }
+    },
+    {
+      "id": "T10-F04",
+      "name": "听潮步道5号2座",
+      "aliases": [
+        "F04"
+      ],
+      "category": "building",
+      "address": "澄湾城区听潮步道5号2座",
+      "address_kind": "building_number",
+      "parent_id": "T10-P05",
+      "zone": "听潮步道沿岸",
+      "position": {
+        "image_px": [
+          1652,
+          3188
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          -127.55,
+          -76.18,
+          70.86
+        ],
+        "world_status": "rendered_surface_upper"
+      }
+    },
+    {
+      "id": "T10-F05",
+      "name": "听潮步道7号1座",
+      "aliases": [
+        "F05"
+      ],
+      "category": "building",
+      "address": "澄湾城区听潮步道7号1座",
+      "address_kind": "building_number",
+      "parent_id": "T10-P05",
+      "zone": "听潮步道沿岸",
+      "position": {
+        "image_px": [
+          1808,
+          3272
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          -151.22,
+          -47.16,
+          40.71
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-F06",
+      "name": "听潮步道7号2座",
+      "aliases": [
+        "F06"
+      ],
+      "category": "building",
+      "address": "澄湾城区听潮步道7号2座",
+      "address_kind": "building_number",
+      "parent_id": "T10-P05",
+      "zone": "听潮步道沿岸",
+      "position": {
+        "image_px": [
+          1880,
+          3396
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          -180.86,
+          -33.27,
+          23.04
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-F07",
+      "name": "听潮步道9号",
+      "aliases": [
+        "F07"
+      ],
+      "category": "building",
+      "address": "澄湾城区听潮步道9号",
+      "address_kind": "building_number",
+      "parent_id": "T10-P05",
+      "zone": "听潮步道沿岸",
+      "position": {
+        "image_px": [
+          2072,
+          3188
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          -137.61,
+          5.99,
+          26.16
+        ],
+        "world_status": "depth_and_collision"
+      }
+    },
+    {
+      "id": "T10-F08",
+      "name": "听潮步道11号1座",
+      "aliases": [
+        "F08"
+      ],
+      "category": "building",
+      "address": "澄湾城区听潮步道11号1座",
+      "address_kind": "building_number",
+      "parent_id": "T10-P05",
+      "zone": "听潮步道沿岸",
+      "position": {
+        "image_px": [
+          2168,
+          3244
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          -148.94,
+          25.56,
+          26.54
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-F09",
+      "name": "听潮步道11号2座",
+      "aliases": [
+        "F09"
+      ],
+      "category": "building",
+      "address": "澄湾城区听潮步道11号2座",
+      "address_kind": "building_number",
+      "parent_id": "T10-P05",
+      "zone": "听潮步道沿岸",
+      "position": {
+        "image_px": [
+          2060,
+          3360
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          -175.31,
+          3.57,
+          16.04
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-F10",
+      "name": "听潮步道13号",
+      "aliases": [
+        "F10"
+      ],
+      "category": "building",
+      "address": "澄湾城区听潮步道13号",
+      "address_kind": "building_number",
+      "parent_id": "T10-P05",
+      "zone": "听潮步道沿岸",
+      "position": {
+        "image_px": [
+          2268,
+          3236
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          -148.04,
+          46.09,
+          23.39
+        ],
+        "world_status": "depth_and_collision"
+      }
+    },
+    {
+      "id": "T10-F11",
+      "name": "听潮步道15号",
+      "aliases": [
+        "F11"
+      ],
+      "category": "building",
+      "address": "澄湾城区听潮步道15号",
+      "address_kind": "building_number",
+      "parent_id": "T10-P05",
+      "zone": "听潮步道沿岸",
+      "position": {
+        "image_px": [
+          3116,
+          3064
+        ],
+        "role": "roof_reference",
+        "carla_world_m": [
+          -111.44,
+          218.0,
+          30.51
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-P01",
+      "name": "文澜广场",
+      "aliases": [
+        "澄湾环路2号西侧·文澜广场"
+      ],
+      "category": "plaza",
+      "address": "澄湾城区澄湾环路2号西侧·文澜广场",
+      "address_kind": "location_description",
+      "parent_id": "T10-B07",
+      "zone": null,
+      "position": {
+        "image_px": [
+          1728,
+          1780
+        ],
+        "role": "point_reference",
+        "carla_world_m": [
+          150.87,
+          -65.74,
+          1.28
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-P02",
+      "name": "长青里",
+      "aliases": [
+        "文澜街3号·长青里"
+      ],
+      "category": "building_complex",
+      "address": "澄湾城区文澜街3号·长青里",
+      "address_kind": "location_description",
+      "parent_id": "T10-R03",
+      "zone": null,
+      "position": {
+        "image_px": [
+          2456,
+          2300
+        ],
+        "role": "complex_reference",
+        "carla_world_m": [
+          42.87,
+          85.33,
+          13.49
+        ],
+        "world_status": "depth_and_collision"
+      }
+    },
+    {
+      "id": "T10-P03",
+      "name": "临湾高架",
+      "aliases": [
+        "澄湾环路6号南侧·临湾高架"
+      ],
+      "category": "viaduct",
+      "address": "澄湾城区澄湾环路6号南侧·临湾高架",
+      "address_kind": "location_description",
+      "parent_id": "T10-R01",
+      "zone": null,
+      "position": {
+        "image_px": [
+          2916,
+          2444
+        ],
+        "role": "deck_reference",
+        "carla_world_m": [
+          12.69,
+          181.31,
+          7.6
+        ],
+        "world_status": "depth_and_collision"
+      }
+    },
+    {
+      "id": "T10-P04",
+      "name": "听潮花园",
+      "aliases": [
+        "听潮步道·听潮花园"
+      ],
+      "category": "park",
+      "address": "澄湾城区听潮步道·听潮花园",
+      "address_kind": "location_description",
+      "parent_id": "T10-P05",
+      "zone": null,
+      "position": {
+        "image_px": [
+          2592,
+          3096
+        ],
+        "role": "point_reference",
+        "carla_world_m": [
+          -123.72,
+          114.58,
+          2.57
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-P05",
+      "name": "听潮步道",
+      "aliases": [],
+      "category": "walkway",
+      "address": "澄湾城区听潮步道",
+      "address_kind": "location_description",
+      "parent_id": null,
+      "zone": null,
+      "position": {
+        "image_px": [
+          2764,
+          3196
+        ],
+        "role": "point_reference",
+        "carla_world_m": [
+          -141.1,
+          148.29,
+          17.94
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-P06",
+      "name": "白沙滩",
+      "aliases": [
+        "听潮步道临海侧·白沙滩"
+      ],
+      "category": "beach",
+      "address": "澄湾城区听潮步道临海侧·白沙滩",
+      "address_kind": "location_description",
+      "parent_id": "T10-P05",
+      "zone": null,
+      "position": {
+        "image_px": [
+          3048,
+          3284
+        ],
+        "role": "point_reference",
+        "carla_world_m": [
+          -163.92,
+          210.5,
+          -1.45
+        ],
+        "world_status": "depth_and_collision"
+      }
+    },
+    {
+      "id": "T10-P07",
+      "name": "望潮栈桥",
+      "aliases": [
+        "听潮步道临海侧·望潮栈桥"
+      ],
+      "category": "pier",
+      "address": "澄湾城区听潮步道临海侧·望潮栈桥",
+      "address_kind": "location_description",
+      "parent_id": "T10-P05",
+      "zone": null,
+      "position": {
+        "image_px": [
+          2324,
+          3460
+        ],
+        "role": "deck_reference",
+        "carla_world_m": [
+          -200.21,
+          58.79,
+          0.57
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-P08",
+      "name": "澄湾",
+      "aliases": [
+        "听潮步道以南·澄湾水域"
+      ],
+      "category": "water",
+      "address": "澄湾城区听潮步道以南·澄湾水域",
+      "address_kind": "location_description",
+      "parent_id": null,
+      "zone": null,
+      "position": {
+        "image_px": [
+          792,
+          3600
+        ],
+        "role": "water_reference",
+        "carla_world_m": [
+          -230.26,
+          -262.04,
+          -2.0
+        ],
+        "world_status": "carla_water_surface"
+      }
+    },
+    {
+      "id": "T10-P09",
+      "name": "文澜连廊",
+      "aliases": [
+        "澄湾环路2号·文澜连廊"
+      ],
+      "category": "structure",
+      "address": "澄湾城区澄湾环路2号·文澜连廊",
+      "address_kind": "location_description",
+      "parent_id": "T10-B07",
+      "zone": null,
+      "position": {
+        "image_px": [
+          1644,
+          1624
+        ],
+        "role": "structure_reference",
+        "carla_world_m": [
+          181.85,
+          -81.75,
+          20.48
+        ],
+        "world_status": "depth_and_collision"
+      }
+    },
+    {
+      "id": "T10-P10",
+      "name": "文澜喷泉",
+      "aliases": [
+        "文澜广场内·文澜喷泉"
+      ],
+      "category": "fountain",
+      "address": "澄湾城区文澜广场内·文澜喷泉",
+      "address_kind": "location_description",
+      "parent_id": "T10-P01",
+      "zone": null,
+      "position": {
+        "image_px": [
+          1724,
+          1768
+        ],
+        "role": "point_reference",
+        "carla_world_m": [
+          153.21,
+          -66.37,
+          4.37
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-P11",
+      "name": "文化中心正门",
+      "aliases": [
+        "澄湾环路2号正门",
+        "澄湾文化中心正门",
+        "文化馆正门",
+        "澄湾文化馆正门"
+      ],
+      "category": "entrance",
+      "address": "澄湾城区澄湾环路2号正门",
+      "address_kind": "location_description",
+      "parent_id": "T10-B07",
+      "zone": null,
+      "position": {
+        "image_px": [
+          2152,
+          1892
+        ],
+        "role": "entrance_candidate",
+        "carla_world_m": [
+          127.46,
+          22.8,
+          2.16
+        ],
+        "world_status": "depth_and_collision"
+      }
+    },
+    {
+      "id": "T10-P12",
+      "name": "文化中心过街点",
+      "aliases": [
+        "澄湾环路2号前·文化中心过街点",
+        "澄湾文化中心过街点",
+        "文化馆过街点",
+        "澄湾文化馆过街点"
+      ],
+      "category": "crossing",
+      "address": "澄湾城区澄湾环路2号前·文化中心过街点",
+      "address_kind": "location_description",
+      "parent_id": "T10-R01",
+      "zone": null,
+      "position": {
+        "image_px": [
+          2052,
+          2000
+        ],
+        "role": "crossing_reference",
+        "carla_world_m": [
+          104.93,
+          1.94,
+          0.56
+        ],
+        "world_status": "depth_and_collision"
+      }
+    },
+    {
+      "id": "T10-P13",
+      "name": "长青街北口",
+      "aliases": [
+        "长青街北端与澄湾环路交会处"
+      ],
+      "category": "junction",
+      "address": "澄湾城区长青街北端与澄湾环路交会处",
+      "address_kind": "location_description",
+      "parent_id": "T10-R02",
+      "zone": null,
+      "position": {
+        "image_px": [
+          2140,
+          2044
+        ],
+        "role": "junction_reference",
+        "carla_world_m": [
+          95.74,
+          20.33,
+          0.56
+        ],
+        "world_status": "depth_and_collision"
+      }
+    },
+    {
+      "id": "T10-P14",
+      "name": "文澜街西口",
+      "aliases": [
+        "文澜街西端与澄湾环路交会处"
+      ],
+      "category": "junction",
+      "address": "澄湾城区文澜街西端与澄湾环路交会处",
+      "address_kind": "location_description",
+      "parent_id": "T10-R03",
+      "zone": null,
+      "position": {
+        "image_px": [
+          1732,
+          2720
+        ],
+        "role": "junction_reference",
+        "carla_world_m": [
+          -45.55,
+          -64.94,
+          0.56
+        ],
+        "world_status": "depth_and_collision"
+      }
+    },
+    {
+      "id": "T10-P15",
+      "name": "文澜长青路口",
+      "aliases": [
+        "文澜街与长青街交会处"
+      ],
+      "category": "junction",
+      "address": "澄湾城区文澜街与长青街交会处",
+      "address_kind": "location_description",
+      "parent_id": "T10-R03",
+      "zone": null,
+      "position": {
+        "image_px": [
+          2144,
+          2732
+        ],
+        "role": "junction_reference",
+        "carla_world_m": [
+          -48.06,
+          21.17,
+          0.56
+        ],
+        "world_status": "depth_and_collision"
+      }
+    },
+    {
+      "id": "T10-P16",
+      "name": "文澜街东口",
+      "aliases": [
+        "文澜街东端与澄湾环路交会处"
+      ],
+      "category": "junction",
+      "address": "澄湾城区文澜街东端与澄湾环路交会处",
+      "address_kind": "location_description",
+      "parent_id": "T10-R03",
+      "zone": null,
+      "position": {
+        "image_px": [
+          2676,
+          2724
+        ],
+        "role": "junction_reference",
+        "carla_world_m": [
+          -46.39,
+          132.35,
+          0.56
+        ],
+        "world_status": "depth_and_collision"
+      }
+    },
+    {
+      "id": "T10-P17",
+      "name": "长青街南口",
+      "aliases": [
+        "长青街南端与澄湾环路交会处"
+      ],
+      "category": "junction",
+      "address": "澄湾城区长青街南端与澄湾环路交会处",
+      "address_kind": "location_description",
+      "parent_id": "T10-R02",
+      "zone": null,
+      "position": {
+        "image_px": [
+          2140,
+          3012
+        ],
+        "role": "junction_reference",
+        "carla_world_m": [
+          -106.58,
+          20.33,
+          0.56
+        ],
+        "world_status": "depth_and_collision"
+      }
+    },
+    {
+      "id": "T10-P18",
+      "name": "环翠小广场",
+      "aliases": [
+        "文澜街2号外侧·环翠小广场"
+      ],
+      "category": "plaza",
+      "address": "澄湾城区文澜街2号外侧·环翠小广场",
+      "address_kind": "location_description",
+      "parent_id": "T10-D10",
+      "zone": null,
+      "position": {
+        "image_px": [
+          1860,
+          2856
+        ],
+        "role": "point_reference",
+        "carla_world_m": [
+          -73.41,
+          -38.06,
+          4.13
+        ],
+        "world_status": "depth_and_collision"
+      }
+    },
+    {
+      "id": "T10-P19",
+      "name": "长青里球场",
+      "aliases": [
+        "文澜街3号长青里内·球场"
+      ],
+      "category": "sports_court",
+      "address": "澄湾城区文澜街3号长青里内·球场",
+      "address_kind": "location_description",
+      "parent_id": "T10-P02",
+      "zone": null,
+      "position": {
+        "image_px": [
+          2568,
+          2580
+        ],
+        "role": "point_reference",
+        "carla_world_m": [
+          -16.23,
+          109.73,
+          1.1
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-P20",
+      "name": "海鸣广场",
+      "aliases": [
+        "听潮步道5号与9号之间·海鸣广场"
+      ],
+      "category": "plaza",
+      "address": "澄湾城区听潮步道5号与9号之间·海鸣广场",
+      "address_kind": "location_description",
+      "parent_id": "T10-P05",
+      "zone": null,
+      "position": {
+        "image_px": [
+          1936,
+          3284
+        ],
+        "role": "point_reference",
+        "carla_world_m": [
+          -163.43,
+          -22.31,
+          0.56
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-P21",
+      "name": "望潮栈桥入口",
+      "aliases": [
+        "听潮步道·望潮栈桥岸侧入口"
+      ],
+      "category": "entrance",
+      "address": "澄湾城区听潮步道·望潮栈桥岸侧入口",
+      "address_kind": "location_description",
+      "parent_id": "T10-P07",
+      "zone": null,
+      "position": {
+        "image_px": [
+          2320,
+          3192
+        ],
+        "role": "entrance_candidate",
+        "carla_world_m": [
+          -144.19,
+          57.95,
+          0.6
+        ],
+        "world_status": "depth_and_collision"
+      }
+    },
+    {
+      "id": "T10-P22",
+      "name": "听潮花园步道口",
+      "aliases": [
+        "听潮步道·听潮花园步道口"
+      ],
+      "category": "entrance",
+      "address": "澄湾城区听潮步道·听潮花园步道口",
+      "address_kind": "location_description",
+      "parent_id": "T10-P04",
+      "zone": null,
+      "position": {
+        "image_px": [
+          2648,
+          3144
+        ],
+        "role": "entrance_candidate",
+        "carla_world_m": [
+          -130.63,
+          124.57,
+          16.92
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-P23",
+      "name": "白沙滩西口",
+      "aliases": [
+        "听潮步道·白沙滩西口"
+      ],
+      "category": "entrance",
+      "address": "澄湾城区听潮步道·白沙滩西口",
+      "address_kind": "location_description",
+      "parent_id": "T10-P06",
+      "zone": null,
+      "position": {
+        "image_px": [
+          2528,
+          3220
+        ],
+        "role": "entrance_candidate",
+        "carla_world_m": [
+          -150.24,
+          101.5,
+          -0.27
+        ],
+        "world_status": "depth_and_collision"
+      }
+    },
+    {
+      "id": "T10-P24",
+      "name": "望潮栈桥观景台",
+      "aliases": [
+        "望潮栈桥海侧末端观景台"
+      ],
+      "category": "viewing_platform",
+      "address": "澄湾城区望潮栈桥海侧末端观景台",
+      "address_kind": "location_description",
+      "parent_id": "T10-P07",
+      "zone": null,
+      "position": {
+        "image_px": [
+          2320,
+          3640
+        ],
+        "role": "point_reference",
+        "carla_world_m": [
+          -236.48,
+          57.72,
+          4.86
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-P25",
+      "name": "远帆广场",
+      "aliases": [],
+      "category": "plaza",
+      "address": "澄湾城区远帆广场",
+      "address_kind": "location_description",
+      "parent_id": null,
+      "zone": null,
+      "position": {
+        "image_px": [
+          1612,
+          1144
+        ],
+        "role": "point_reference",
+        "carla_world_m": [
+          283.84,
+          -90.03,
+          0.56
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-P26",
+      "name": "云栖广场",
+      "aliases": [],
+      "category": "plaza",
+      "address": "澄湾城区云栖广场",
+      "address_kind": "location_description",
+      "parent_id": null,
+      "zone": null,
+      "position": {
+        "image_px": [
+          2352,
+          1312
+        ],
+        "role": "point_reference",
+        "carla_world_m": [
+          248.73,
+          64.64,
+          0.56
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-P27",
+      "name": "临湾坊",
+      "aliases": [
+        "澄湾环路6号·临湾坊"
+      ],
+      "category": "building_complex",
+      "address": "澄湾城区澄湾环路6号·临湾坊",
+      "address_kind": "location_description",
+      "parent_id": "T10-R01",
+      "zone": null,
+      "position": {
+        "image_px": [
+          3040,
+          2124
+        ],
+        "role": "complex_reference",
+        "carla_world_m": [
+          79.32,
+          204.46,
+          20.83
+        ],
+        "world_status": "rendered_surface_lower"
+      }
+    },
+    {
+      "id": "T10-R01",
+      "name": "澄湾环路",
+      "aliases": [],
+      "category": "street",
+      "address": "澄湾城区澄湾环路",
+      "address_kind": "location_description",
+      "parent_id": null,
+      "zone": null,
+      "position": {
+        "image_px": [
+          2360,
+          2004
+        ],
+        "role": "street_reference",
+        "carla_world_m": [
+          104.1,
+          66.31,
+          0.56
+        ],
+        "world_status": "depth_and_collision"
+      }
+    },
+    {
+      "id": "T10-R02",
+      "name": "长青街",
+      "aliases": [],
+      "category": "street",
+      "address": "澄湾城区长青街",
+      "address_kind": "location_description",
+      "parent_id": null,
+      "zone": null,
+      "position": {
+        "image_px": [
+          2096,
+          2392
+        ],
+        "role": "street_reference",
+        "carla_world_m": [
+          23.0,
+          11.13,
+          0.56
+        ],
+        "world_status": "depth_and_collision"
+      }
+    },
+    {
+      "id": "T10-R03",
+      "name": "文澜街",
+      "aliases": [],
+      "category": "street",
+      "address": "澄湾城区文澜街",
+      "address_kind": "location_description",
+      "parent_id": null,
+      "zone": null,
+      "position": {
+        "image_px": [
+          2384,
+          2728
+        ],
+        "role": "street_reference",
+        "carla_world_m": [
+          -47.22,
+          71.33,
+          0.56
+        ],
+        "world_status": "depth_and_collision"
+      }
+    }
+  ]
+}

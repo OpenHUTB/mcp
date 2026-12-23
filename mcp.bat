@@ -46,9 +46,6 @@ if not exist "%PROJECT_ROOT%\dependencies" (
     echo dependencies repository already exists.
 )
 
-REM 如果之前存在模拟器进程（包括后台进程），则先杀掉
-for /f "tokens=5" %%a in ('netstat -ano ^| findstr :2000') do taskkill /F /PID %%a
-
 REM 如果 hutb 目录不存在，则下载
 if not exist "%PROJECT_ROOT%\hutb" (
     echo hutb directory not found. Downloading...
@@ -57,24 +54,6 @@ if not exist "%PROJECT_ROOT%\hutb" (
     start /wait "" "%PROJECT_ROOT%\hutb_downloader.exe"
     echo Download and extraction completed.
 
-    REM 首次下载完成后也要启动模拟器（原来只在 else 分支启动）
-    if exist "%CARLA_EXE%" (
-        start "CarlaUE4" "%CARLA_EXE%"
-        timeout /t %POST_CARLA_WAIT% /nobreak >nul
-    ) else (
-        echo Warning: CarlaUE4.exe not found after download.
-    )
-) else (
-    echo hutb repository already exists.
-    REM Check if CarlaUE4.exe exists
-    if not exist "%CARLA_EXE%" (
-        echo Warning: CarlaUE4.exe not found, skipping startup
-        echo CarlaUE4.exe path: %CARLA_EXE%
-    )
-    start "CarlaUE4" "%CARLA_EXE%"
-    
-    REM Wait for specified time after starting CarlaUE4
-    timeout /t %POST_CARLA_WAIT% /nobreak >nul
 )
 
 REM 为了解压miniconda3
@@ -105,6 +84,11 @@ if not exist "%PYTHON_EXE%" (
     pause
     exit /b 1
 )
+
+REM Share the Web process registry. Never terminate another program by port.
+"%PYTHON_EXE%" -X utf8 "%PROJECT_ROOT%\llm\src\sim_process.py"
+if errorlevel 1 echo Warning: simulator startup failed. Existing sessions have been preserved.
+timeout /t %POST_CARLA_WAIT% /nobreak >nul
 
 REM Check if main_ai.py exists
 if not exist "%MAIN_AI_PY%" (

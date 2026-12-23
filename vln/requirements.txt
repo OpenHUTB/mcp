@@ -1,0 +1,13 @@
+-r requirements-mcp.txt
+numpy==1.26.4
+opencv-contrib-python==4.11.0.86
+opencv-python==4.11.0.86
+msgpack-rpc-python==0.4.1
+msgpack-python==0.5.6
+tornado==4.5.3
+openai>=2,<4
+Pillow>=10
+torch>=2.5,<3
+torchvision>=0.20,<1
+ultralytics==8.4.115
+clip @ git+https://github.com/ultralytics/CLIP.git@7ffa84b3bfa40c42ecc1c77147a855e69cb2dd40

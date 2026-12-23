@@ -236,8 +236,12 @@ class Flight:
         side = side / side_norm if side_norm > 1e-6 else np.array([1.0, 0.0, 0.0])
         vertical = np.cross(direction, side)
         first = start + direction * min(1.2, length / 2)
-        # Check the center line and the perimeter of the flight corridor.
-        for offset in (np.zeros(3), side, -side, vertical, -vertical):
+        offsets = [np.zeros(3), side, -side, vertical, -vertical]
+        # Leave room for lateral tracking error at cruise speed. A single
+        # 1 m side sample can miss the museum corner on the P11 -> P10 leg.
+        if np.linalg.norm(delta[:2]) > 12:
+            offsets.extend([2 * side, -2 * side, 3 * side, -3 * side])
+        for offset in offsets:
             if self.world.cast_ray(self.carla_point(first + offset), self.carla_point(end + offset)):
                 return False
         return True

@@ -45,6 +45,21 @@ class FlightSafetyTests(unittest.TestCase):
         self.state = SimpleNamespace(landed_state=airsim.LandedState.Flying, kinematics_estimated=kinematics)
         f.client.getMultirotorState.return_value = self.state
 
+    def test_cruise_route_climbs_to_avoid_corner_outside_one_metre(self):
+        f = self.flight
+
+        def corner(start, end):
+            if start.x < 30 < end.x and abs(start.y - 2) < 0.01 and start.z < 6:
+                return [object()]
+            return []
+
+        f.world.cast_ray.side_effect = corner
+        target = np.array([80., 0., 0.])
+        route = f.route(target)
+        self.assertEqual(len(route), 3)
+        self.assertLess(route[0][2], -6)
+        np.testing.assert_array_equal(route[-1], target)
+
     def test_cancel_during_takeoff_waits_for_hover(self):
         f = self.flight
         self.state.landed_state = airsim.LandedState.Landed

@@ -65,7 +65,7 @@ def main():
         print(
             "Visual models: MobileCLIP2-B is for non-commercial research only "
             "under Apple's model terms. See THIRD_PARTY_NOTICES.md for Apple and "
-            "Ultralytics terms. For map-only use: install.py --skip-models",
+            "Ultralytics terms. For map-only use: install.py --map-only",
             flush=True,
         )
     failed = False

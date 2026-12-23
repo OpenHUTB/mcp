@@ -10,14 +10,11 @@ Town10HD 导航源码、96 个地点和两张标注地图已放在 `vln/`。直�
 
 **[中文用户手册 · 安装与第一次飞行](vln/docs/用户使用手册.md)** · [命令行与算法](vln/README.md) · [第三方许可](vln/THIRD_PARTY_NOTICES.md)
 
-飞行需要 Windows x64、Git、Python 3.10 和配套的 `hutb` 目录。网页与导航各用独立的 Python 环境。以下命令在 MCP 根目录执行，首次安装将导航依赖放入 `vln/.venv`，不会向网页环境安装 PyTorch。已有仿真器可通过目录联接复用。
+飞行需 Windows x64、Python 3.10 和配套的 `hutb` 目录。可以联接已有仿真器。需要先准备网页环境时，在根目录运行 `.\mcp.bat --setup-only`。这会检查仿真器和网页依赖，缺少仿真器目录时会调用下载器，不启动服务。
 
-> 只用地图直达时，下面两条命令都加 `--skip-models`。完整安装会下载约 290 MB 的模型，Python 依赖另计。MobileCLIP2-B 的上游条款限非商业科研用途。请先查看第三方许可，需要选择 CPU 或 CUDA 时请先查看手册。
+**首次使用请双击 [install_vln.bat](install_vln.bat)**。选 1 安装轻量地图直达，选 2 安装 CPU 视觉导航，选 3 安装 NVIDIA CUDA 12.8 视觉导航。选 4 离线检查，选 5 修复。导航依赖装在 `vln/.venv`，与网页环境隔离。
 
-```powershell
-py -3.10 vln/install.py
-py -3.10 vln/install.py --check
-```
+> 两种视觉版都包含地图直达，需 Git 和约 290 MB 模型，Python 依赖另计。MobileCLIP2-B 限非商业科研用途，请先查看第三方许可。只需地图直达可选 1，干净安装不会下载 PyTorch、CLIP、YOLO 或权重。
 
 日常启动仍用 `mcp.bat` 或下方手动启动方式。导航源码和地图随 MCP 一起更新，依赖发生变化时才需重新运行安装命令。
 

@@ -1,5 +1,5 @@
 """Ownership of the local Windows HUTB instance, shared by mcp.bat and Web."""
-from contextlib import contextmanager
+from contextlib import contextmanager, ExitStack
 import ctypes
 from ctypes import wintypes
 import json
@@ -120,6 +120,16 @@ def launch(args, cwd):
         return process
 
 
+def check_ports(ports):
+    """Probe all ports together, including Windows loopback-only listeners."""
+    with ExitStack() as sockets:
+        for number in ports:
+            probe = sockets.enter_context(socket.socket())
+            if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+                probe.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            probe.bind(("0.0.0.0", number))
+
+
 def bootstrap():
     exe, needs_project, cwd = launch_info()
     if not exe:
@@ -128,13 +138,11 @@ def bootstrap():
     if check_owned(exe):
         print("Reusing this project's running simulator.")
         return
-    for port in (2000, 2001, 2002, 41451):
-        with socket.socket() as probe:
-            try:
-                probe.bind(("0.0.0.0", port))
-            except OSError:
-                print(f"Port {port} unavailable. Existing processes left untouched.", file=sys.stderr)
-                return
+    try:
+        check_ports((2000, 2001, 2002, 41451))
+    except OSError as exc:
+        print(f"HUTB port unavailable: {exc}. Existing processes left untouched.", file=sys.stderr)
+        return
     process = launch([exe, "CarlaUE4"] if needs_project else [exe], cwd)
     print(f"Started HUTB, PID {process.pid}")
 

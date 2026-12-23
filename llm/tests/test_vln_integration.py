@@ -36,6 +36,24 @@ class IntegrationTests(unittest.IsolatedAsyncioTestCase):
                 with image.open("rb") as stream:
                     self.assertEqual(stream.read(8), b"\x89PNG\r\n\x1a\n")
 
+    @unittest.skipUnless(app.vln.enabled, "VLN disabled")
+    def test_map_install_offers_upgrade_even_with_cached_weights(self):
+        bridge = app.vln
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            worker = root / "Scripts/python.exe"
+            worker.parent.mkdir()
+            worker.write_bytes(b"test")
+            (root / "vln-install.json").write_text('{"profile": "map"}')
+            for name in ("yoloe-26s-seg.pt", "mobileclip2_b.ts"):
+                (root / name).write_bytes(b"cached")
+            with patch.multiple(bridge, PYTHON=worker, MODELS=root):
+                self.assertEqual(bridge.setup_error(), "")
+                self.assertIn("install_vln.bat", bridge.setup_error(True))
+                self.assertIn(bridge.chat_script_url(), app.get_web_interface())
+                script = Path(bridge.drone_chat().path).read_text(encoding="utf-8")
+                self.assertIn("install_vln.bat", script)
+
     async def test_web_and_mcp_expose_the_same_extension(self):
         tools = {t.name for t in await app.mcp.list_tools()}
         chat = {t["function"]["name"] for t in app.assistant.tools}

@@ -43,7 +43,9 @@
 
 ## 运行环境
 
-以下组件由安装器或用户环境提供。版本范围见 [requirements.txt](requirements.txt) 和 [requirements-mcp.txt](requirements-mcp.txt)。本仓库不捆绑 Python 安装包、仿真器或模型二进制文件。
+**本地打包变更**　视觉安装器通过 [vision_wheel.py](vision_wheel.py) 校验 PyPI 上的 Ultralytics 8.4.115 wheel，构建本地版本 `8.4.115+hutb.1`。仅调整发行版本及 OpenCV 依赖元数据，保留原约束，将提供方改为 HUTB 已使用的 `opencv-contrib-python`。重新生成 RECORD，保留原代码、署名和许可证。仓库不分发该 wheel。上游源码和许可见 [Ultralytics v8.4.115](https://github.com/ultralytics/ultralytics/tree/v8.4.115)。
+
+以下组件由安装器或用户环境提供。版本范围见 [requirements-map.txt](requirements-map.txt)、[requirements.txt](requirements.txt) 和 [requirements-mcp.txt](requirements-mcp.txt)。本仓库不捆绑 Python 安装包、仿真器或模型二进制文件。
 
 | 组件 | 许可或核对位置 |
 | --- | --- |
@@ -51,7 +53,7 @@
 | [OpenHUTB](https://github.com/OpenHUTB/hutb)、[CARLA](https://github.com/carla-simulator/carla/tree/ue4-dev)、[AirSim](https://github.com/microsoft/AirSim) | 客户端由本机 HUTB 发行包提供。核对发行包及组件的 MIT 声明，场景资产另见上节。 |
 | [PyTorch](https://github.com/pytorch/pytorch)、[TorchVision](https://github.com/pytorch/vision) | 核对所选 CPU 或 CUDA 发行包中的 LICENSE 及其二进制依赖声明。 |
 | [NumPy](https://github.com/numpy/numpy)、[Pillow](https://github.com/python-pillow/Pillow) | 分别核对 NumPy 的 BSD 许可、Pillow 的 MIT-CMU 许可和随包库声明。 |
-| [opencv-python、opencv-contrib-python](https://github.com/opencv/opencv-python#licensing) | 区分打包脚本、OpenCV 库和随包编解码器，保留对应的许可与第三方声明。 |
+| [opencv-contrib-python](https://github.com/opencv/opencv-python#licensing) | 区分打包脚本、OpenCV 库和随包编解码器，保留对应的许可与第三方声明。 |
 | [msgpack-rpc-python](https://pypi.org/project/msgpack-rpc-python/0.4.1/)、[msgpack-python](https://pypi.org/project/msgpack-python/0.5.6/)、[Tornado](https://pypi.org/project/tornado/4.5.3/)、[OpenAI Python SDK](https://github.com/openai/openai-python) | Apache 系列许可，按实际安装版本核对 LICENSE 和 NOTICE。 |
 
 可选的百炼文本解析与图像复核由用户自行配置，云服务条款单独适用。若另行制作离线包、容器或安装镜像，请随包核查并保留所含组件及其传递依赖的许可、版权和其他必需声明。

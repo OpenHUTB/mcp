@@ -200,13 +200,12 @@
     }
     function setupGuide() {
         const msg = say('两张地图可直接预览。飞行需要独立的 VLN 环境。');
-        msg.append(element('p','在运行 MCP 的 Windows 电脑上准备 Git、Python 3.10 和配套的 hutb 目录，然后在 MCP 根目录打开 PowerShell。'));
-        msg.append(element('strong','仅地图直达（跳过模型下载）'));
-        msg.append(element('pre','py -3.10 vln/install.py --skip-models'));
-        msg.append(element('strong','视觉导航（含地图直达）'));
-        msg.append(element('p','先阅读 vln/THIRD_PARTY_NOTICES.md。MobileCLIP2-B 限非商业科研用途。'));
-        msg.append(element('pre','py -3.10 vln/install.py'));
-        msg.append(element('p','任选一条执行。需要 GPU 或已配置其他环境时，请参阅 vln/docs/用户使用手册.md。安装完成后刷新网页，再选择模式并检查环境。'));
+        msg.append(element('p','在运行 MCP 的电脑上准备 64 位 Python 3.10 和配套的 hutb 目录，然后双击 MCP 根目录的 install_vln.bat。'));
+        msg.append(element('strong','选 1 地图直达'));
+        msg.append(element('p','无需 PyTorch 和视觉模型。'));
+        msg.append(element('strong','选 2 CPU 视觉导航，或选 3 NVIDIA GPU 视觉导航（CUDA 12.8）'));
+        msg.append(element('p','两者都含地图直达，需 Git。先阅读 vln/THIRD_PARTY_NOTICES.md。MobileCLIP2-B 限非商业科研用途。'));
+        msg.append(element('p','选 4 离线检查，选 5 修复已有环境。安装后刷新网页，切换无人机模式并检查环境。详见 vln/docs/用户使用手册.md。'));
         msg.scrollIntoView({block:'nearest'});
     }
     function showSetup(state) {

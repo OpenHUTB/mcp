@@ -18,16 +18,16 @@ MCP-VLN 的原创源代码采用 [Apache License 2.0](LICENSE)（`Apache-2.0`）
 
 ## 安装与检查
 
-使用 Windows x64、Python 3.10 和 Git。**本页命令均在 MCP 的 `vln/` 目录执行**。安装脚本创建隔离环境 `vln/.venv`，默认从 `../hutb/PythonAPI/carla/dist` 安装配套的 HUTB wheel（内含 CARLA 和 AirSim），不会下载仿真器。独立使用时用 `--hutb "实际的仿真器根目录"` 指定位置。需要特定 CUDA 版本时用 `--torch-index-url` 指定对应的 PyTorch 软件源。安装旧版 msgpack 依赖时可能需要 MSVC C++ 构建工具。
+使用 Windows x64、Python 3.10，视觉版另需 Git。双击 MCP 根目录的 `install_vln.bat` 可选择地图、CPU 或 NVIDIA 版。**本页命令均在 MCP 的 `vln/` 目录执行**。安装脚本创建隔离环境 `vln/.venv`，默认从 `../hutb/PythonAPI/carla/dist` 安装配套的 HUTB wheel（内含 CARLA 和 AirSim），不会下载仿真器。独立使用时用 `--hutb "实际的仿真器根目录"` 指定位置。需要特定 CUDA 版本时用 `--torch-index-url` 指定对应的 PyTorch 软件源。安装旧版 msgpack 依赖时可能需要 MSVC C++ 构建工具。
 
-> **下载前请注意**　默认安装包含 MobileCLIP2-B。Apple 的模型条款限非商业科研用途，排除产品开发和商业服务。请先查看[原始条款](licenses/Apple-MobileCLIP.txt)。仅需地图直达时，给下方两条命令都加 `--skip-models`。
+> **下载前请注意**　默认安装包含 MobileCLIP2-B。Apple 的模型条款限非商业科研用途，排除产品开发和商业服务。请先查看[原始条款](licenses/Apple-MobileCLIP.txt)。仅需地图直达时，给第一条命令加 `--map-only`。
 
 ```powershell
 py -3.10 install.py
 py -3.10 install.py --check
 ```
 
-只用地图直达时，给两条命令都加 `--skip-models`，可跳过权重下载和校验。安装脚本仍会安装完整的 Python 依赖，包括 PyTorch。已有环境可用 `py -3.10 install.py --check --venv "已有环境目录"` 检查包导入、地图文件和模型校验值。检查不会启动仿真器。若使用外部客户端，在当前 PowerShell 的 `PYTHONPATH` 中加入同时包含 `carla` 和 `airsim` 的目录。MCP 网页启动的工作进程可单独设置 `VLN_PYTHONPATH`。
+新建地图环境无需视觉库。运行 `py -3.10 install.py --profile cpu`（默认）或 `--profile gpu` 可升级。用 `--check` 离线检查上次安装的类型，`--repair` 补装缺失依赖和修复模型，`--source-dir` 指定离线权重来源。旧参数 `--skip-models` 仅跳过模型，保留视觉依赖。已有环境可用 `py -3.10 install.py --check --venv "已有环境目录"` 检查包导入、地图文件和模型校验值。检查不会启动仿真器。若使用外部客户端，在当前 PowerShell 的 `PYTHONPATH` 中加入同时包含 `carla` 和 `airsim` 的目录。MCP 网页启动的工作进程可单独设置 `VLN_PYTHONPATH`。
 
 用 `VLN_CARLA_PORT` 指定非默认 CARLA 端口。同一系统用户下，新版 CLI、VLN 工作进程和启用了内置导航的 MCP 共享本机 SimpleFlight 的控制锁，跨项目目录生效。任务状态、取消请求和日志仍按项目目录保存。同一目录的服务重启后可通过任务 ID 查询或取消仍在运行的任务。进度损坏时显示恢复中，进程已退出且无结果时返回 `worker_exited`，结果损坏时返回 `invalid_result`。这些状态都不表示成功到达。起飞阶段取消会先完成垂直起飞，再刹停并确认悬停。若返回 `insufficient_clearance`，请检查起飞路径和机体下方净空，必要时重置无人机。
 
@@ -55,7 +55,7 @@ py -3.10 download_models.py --check
 py -3.10 download_models.py --source-dir ".\offline"
 ```
 
-只装通用模型时，先用 `install.py --skip-models` 安装依赖，再用 `download_models.py --no-specialist` 下载、`download_models.py --no-specialist --check` 校验，运行 CLI 时也加 `--no-specialist`。默认的 `install.py --check` 会要求三个文件齐全。
+只装通用模型时，先用 `install.py --skip-models` 安装依赖，再用 `download_models.py --no-specialist` 下载、`download_models.py --no-specialist --check` 校验，运行 CLI 时也加 `--no-specialist`。显式执行 `install.py --profile cpu --check` 或 `--profile gpu --check` 会要求三个文件齐全。
 
 ## Town10HD 专项检测
 

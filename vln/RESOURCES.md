@@ -35,6 +35,6 @@
 ## 运行依赖
 
 - 仿真客户端由用户已有的 HUTB 发行包提供，使用其中配套的 CARLA 和 [AirSim](https://github.com/microsoft/AirSim) 接口。仓库不分发仿真器和客户端安装包。
-- [requirements.txt](requirements.txt) 列出了视觉、通信和推理依赖，包括 PyTorch、TorchVision、OpenCV、NumPy、Pillow 和 Ultralytics。CLIP Python 包来自 [Ultralytics/CLIP 固定版本](https://github.com/ultralytics/CLIP/blob/7ffa84b3bfa40c42ecc1c77147a855e69cb2dd40/LICENSE)，与单独下载的 MobileCLIP2-B 模型文件分开安装。
+- [requirements-map.txt](requirements-map.txt) 提供地图与飞行依赖。[requirements.txt](requirements.txt) 追加视觉依赖。请使用 `install.py` 同时安装 HUTB 客户端与适配单一 OpenCV 包的 Ultralytics 本地构建，详见[第三方声明](THIRD_PARTY_NOTICES.md)。CLIP Python 包来自 [Ultralytics/CLIP 固定版本](https://github.com/ultralytics/CLIP/blob/7ffa84b3bfa40c42ecc1c77147a855e69cb2dd40/LICENSE)，与单独下载的 MobileCLIP2-B 模型文件分开安装。
 - [requirements-mcp.txt](requirements-mcp.txt) 指定独立 VLN 服务使用的 [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk)。各依赖的版本和使用条件请查看对应发行包。
 - 自定义指令解析和可选的图像复核通过 OpenAI Python 客户端调用阿里云百炼。密钥由使用者在本机配置。纯本地预设的使用方法见 [README](README.md)。

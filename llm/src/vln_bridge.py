@@ -1,6 +1,7 @@
 """Town10HD navigation tools for FastMCP, chat and the local web console."""
 import asyncio
 import hashlib
+import json
 from concurrent.futures import ThreadPoolExecutor
 from contextvars import ContextVar
 from contextlib import asynccontextmanager, ExitStack
@@ -15,7 +16,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, RedirectResponse
 from pydantic import TypeAdapter
-from . import qwen_credentials
+from . import qwen_credentials, sim_process
 
 ROOT = Path(__file__).resolve().parents[2]
 VLN = ROOT / "vln"
@@ -35,10 +36,7 @@ disabled_reason = "VLN 已停用。" if not enabled else "内置 VLN 文件缺�
 def ports_free(port):
     """CARLA needs the RPC, streaming and secondary ports simultaneously."""
     try:
-        with ExitStack() as sockets:
-            for number in range(port, port + 3):
-                probe = sockets.enter_context(socket.socket())
-                probe.bind(("0.0.0.0", number))
+        sim_process.check_ports(range(port, port + 3))
     except OSError:
         return False
     return True
@@ -243,11 +241,18 @@ def setup_error(visual=False):
         return disabled_reason
     if not nonempty(PYTHON):
         return ("未找到 VLN 独立 Python 环境。可继续预览地图。"
-                "请在 MCP 根目录运行 py -3.10 vln/install.py 或配置 VLN_PYTHON 后重启服务。")
+                "请双击 MCP 根目录的 install_vln.bat（命令行可用 py -3.10 vln/install.py），或配置 VLN_PYTHON 后重启服务。")
     if visual:
+        marker = PYTHON.parent.parent / "vln-install.json"
+        if marker.is_file():
+            try:
+                if json.loads(marker.read_text(encoding="utf-8")).get("profile") == "map":
+                    return "已安装地图直达。请双击 install_vln.bat 选 2 或 3 安装视觉导航。"
+            except (OSError, ValueError, AttributeError):
+                pass
         for name in ("yoloe-26s-seg.pt", "mobileclip2_b.ts"):
             if not nonempty(MODELS / name):
-                return f"模型 {name} 缺失或为空，请检查 VLN_MODELS_DIR。"
+                return f"模型 {name} 缺失或为空，请检查 VLN_MODELS_DIR 或运行 install_vln.bat 修复。"
     return ""
 
 

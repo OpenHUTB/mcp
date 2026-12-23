@@ -4767,6 +4767,76 @@ async def connect_carla_impl(host: str = 'localhost', port: int = 2000) -> str:
     return "✅ CARLA服务器连接成功"
 
 
+# actor 类型过滤表：对外用中文语义别名，对内映射 CARLA 蓝图通配符
+_KIND_FILTERS = {
+    "vehicle": "vehicle.*",
+    "car": "vehicle.*",
+    "walker": "walker.*",
+    "pedestrian": "walker.*",
+    "ped": "walker.*",
+    "prop": "static.prop.*",
+    "object": "static.prop.*",
+}
+
+
+def _actor_speed_kmh(actor) -> float:
+    """读取 actor 速度并换算为 km/h（m/s × 3.6）；读取失败返回 0.0。"""
+    try:
+        v = actor.get_velocity()
+        return round(math.sqrt(v.x ** 2 + v.y ** 2 + v.z ** 2) * 3.6, 1)
+    except Exception:
+        return 0.0
+
+
+def _format_actor_brief(actor, index: int) -> str:
+    loc = actor.get_location()
+    yaw = actor.get_transform().rotation.yaw
+    speed = _actor_speed_kmh(actor)
+    return (f"#{index} ID={actor.id} type={actor.type_id} "
+            f"位置=({loc.x:.1f}, {loc.y:.1f}, {loc.z:.1f}) "
+            f"朝向={yaw:.0f}° 速度={speed} km/h")
+
+
+async def list_actors_impl(kind: str = "vehicle", limit: int = 20) -> str:
+    """枚举场景中指定类型的 actor（只读，不生成/不修改任何载具）。"""
+    if carla_client.world is None:
+        await carla_client.connect('localhost', 2000)
+    if carla_client.world is None:
+        return "❌ 未连接到CARLA服务器，请先使用'连接CARLA服务器'命令进行连接"
+
+    kind_key = str(kind).lower()
+    bp_filter = _KIND_FILTERS.get(kind_key, "vehicle.*")
+    try:
+        limit = max(1, int(limit))
+    except (TypeError, ValueError):
+        limit = 20
+
+    actors = list(carla_client.world.get_actors().filter(bp_filter))
+    if not actors:
+        return f"✅ 当前场景没有 {kind_key} 类型的 actor"
+
+    shown = actors[:limit]
+    lines = [f"✅ 共 {len(actors)} 个 {kind_key}（列出前 {len(shown)} 个）："]
+    lines.extend(_format_actor_brief(a, i + 1) for i, a in enumerate(shown))
+    return "\n".join(lines)
+
+
+async def actor_state_impl(actor_id: int) -> str:
+    """查询单个 actor 的实时位置、朝向与速度（只读）。"""
+    actor = _resolve_actor_by_id(actor_id)
+    if actor is None:
+        return f"❌ 找不到 ID={actor_id} 的 actor，请先用 list_actors 确认 ID"
+    if not actor.is_alive:
+        return f"❌ ID={actor_id} 的 actor 已失效"
+
+    t = actor.get_transform()
+    loc = t.location
+    speed = _actor_speed_kmh(actor)
+    return (f"✅ ID={actor.id} type={actor.type_id} 存活\n"
+            f"位置=({loc.x:.1f}, {loc.y:.1f}, {loc.z:.1f}) "
+            f"朝向={t.rotation.yaw:.0f}° 速度={speed} km/h")
+
+
 async def spawn_vehicle_impl(query: str, count: int = 1, **kwargs) -> str:
     if carla_client.world is None:
         await carla_client.connect('localhost', 2000)
@@ -5406,6 +5476,18 @@ async def setup_pedestrian_movement(enable: bool = True, radius: float = 0.0) ->
 async def switch_view(view_mode: str = "third_person", target_actor_id: int = None) -> str:
     """（实际功能：切换视角）"""
     return await switch_view_impl(view_mode, target_actor_id)
+
+
+@mcp.tool()
+async def list_actors(kind: str = "vehicle", limit: int = 20) -> str:
+    """枚举场景中的载具。kind 支持 vehicle(车辆)/walker(行人)/prop(道具)，limit 限制返回条数"""
+    return await list_actors_impl(kind, limit=limit)
+
+
+@mcp.tool()
+async def actor_state(actor_id: int) -> str:
+    """查询指定 actor 的实时状态：位置、朝向、速度；actor_id 由 list_actors 返回"""
+    return await actor_state_impl(actor_id)
 
 
 @mcp.tool()

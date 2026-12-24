@@ -8,6 +8,7 @@ requests>=2.31.0
 # Server framework
 fastapi>=0.104.1
 uvicorn>=0.24.0
+python-multipart>=0.0.9
 
 # Environment variables management
 python-dotenv>=1.0.0
@@ -29,7 +30,7 @@ scenariogeneration>=0.16.0
 lxml>=5.0.0
 
 # 场景截图（xosc_player 用 cv2 把相机帧压成 PNG）
-opencv-python>=4.8.0
+opencv-contrib-python>=4.8.0
 
 # CARLA/HUTB 客户端（二选一，不要混装；两者模块名都叫 carla）
 #   官方 CARLA 0.9.16：  pip install carla==0.9.16

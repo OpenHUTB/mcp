@@ -1,0 +1,5 @@
+-r requirements-map.txt
+# install.py installs the local OpenCV-compatible build of ultralytics 8.4.115.
+torch>=2.5,<3
+torchvision>=0.20,<1
+clip @ git+https://github.com/ultralytics/CLIP.git@7ffa84b3bfa40c42ecc1c77147a855e69cb2dd40

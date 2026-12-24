@@ -52,15 +52,22 @@ from fastmcp import FastMCP
 from src.github_client import GitHubClient
 from src.config import config               
 from src.utils.logger import app_logger
+from src import sim_process
+from src import vln_bridge as vln
 
 # 创建FastMCP实例
-mcp = FastMCP("AI智能助手")
+mcp = FastMCP("AI智能助手", lifespan=vln.lifespan)
+for vln_tool in vln.TOOLS.values():
+    mcp.tool()(vln_tool)
 
 
 class CarlaClient:
     """CARLA客户端封装类"""
 
     def __init__(self):
+        self._reset_session()
+
+    def _reset_session(self):
         self.client = None
         self.world = None
         self.actors = []
@@ -88,9 +95,32 @@ class CarlaClient:
         self.scenario_tasks = []       # [asyncio.Task, ...]
         self._tm_used = False          # 本进程一旦用过自动驾驶(TM)，运行时切图必崩，标记后拒绝切图
 
+    async def prepare_restart(self):
+        """Release native CARLA objects while the old server can still answer RPCs."""
+        if self.is_recording:
+            await self.stop_recording()
+        ticking = self.is_ticking
+        self.is_ticking = self.is_view_following = False
+        pending = [task for task in (self.tick_task, self.view_follow_task,
+                                     self.recording_task, *self.scenario_tasks)
+                   if task and task is not asyncio.current_task() and not task.done()]
+        for task in pending:
+            task.cancel()
+        if pending:
+            await asyncio.gather(*pending, return_exceptions=True)
+        if ticking and self.world is not None:
+            await self.set_synchronous_mode(False)
+        if self._tm_used and self.client is not None:
+            self.client.get_trafficmanager().shut_down()
+        self._reset_session()
+
+    @vln.manual_control(boolean=True)
     async def connect(self, host='localhost', port=2000):
         """连接CARLA服务器"""
         try:
+            if (host in ("127.0.0.1", "localhost") and port == 2000 and vln.camera_profile_available()
+                    and vln.CARLA_PORT != 2000 and not vln.available(2000) and vln.available(vln.CARLA_PORT)):
+                port = vln.CARLA_PORT
             self.host = host
             self.port = port
             self.client = carla.Client(host, port)
@@ -105,6 +135,7 @@ class CarlaClient:
             app_logger.error(f"❌ 连接CARLA失败: {str(e)}")
             return False
         
+    @vln.manual_control(boolean=True)
     async def load_world(self, map_name='Town05'):
         """加载指定地图"""
         try:
@@ -146,6 +177,7 @@ class CarlaClient:
             app_logger.error(f"❌ 加载地图失败: {str(e)}")
             return False
 
+    @vln.manual_control(boolean=True)
     async def set_synchronous_mode(self, enabled=True, fixed_delta_seconds=0.02):
         """设置同步模式 - 参考tuto_G_pedestrian_navigation.py"""
         try:
@@ -170,6 +202,7 @@ class CarlaClient:
             app_logger.error(f"❌ 设置同步模式失败: {str(e)}")
             return False
 
+    @vln.manual_control(boolean=True)
     async def start_tick_loop(self):
         """启动后台tick循环，确保世界持续运行，并同步更新视角"""
         import asyncio
@@ -178,8 +211,9 @@ class CarlaClient:
             return
         
         # 先启用同步模式
-        await self.set_synchronous_mode(True, 0.05)
-        
+        if not await self.set_synchronous_mode(True, 0.05):
+            return False
+
         self.is_ticking = True
         app_logger.info("🔄 启动后台tick循环")
         
@@ -1085,6 +1119,7 @@ class CarlaClient:
                         continue
                 
                 # 直接启用自动驾驶，CARLA 会自动走默认 Traffic Manager
+                self._tm_used = True
                 vehicle.set_autopilot(enable)
                 enabled_count += 1
                 app_logger.info(f"🚗 车辆 {vehicle.id} 自动驾驶已{'启用' if enable else '禁用'}")
@@ -1433,6 +1468,7 @@ class CarlaClient:
         loc = transform.location
         return carla.Transform(carla.Location(loc.x, loc.y, loc.z + dz), transform.rotation)
 
+    @vln.manual_control(boolean=True)
     async def _ensure_map(self, map_name):
         """切换到指定地图（仅在本进程尚未使用过Traffic Manager时安全）。
 
@@ -2318,7 +2354,7 @@ class CarlaClient:
         import asyncio
         async def _run():
             try:
-                if actor and actor.is_alive:
+                if self._tm_used and actor and actor.is_alive:
                     actor.set_autopilot(False)
                 elapsed = 0.0
                 while elapsed < duration and actor and actor.is_alive:
@@ -3594,7 +3630,8 @@ class CarlaClient:
         # 先关闭所有车辆自动驾驶，避免Traffic Manager与destroy竞争导致原生崩溃
         for actor in list(self.actors):
             try:
-                if actor.is_alive and 'vehicle' in actor.type_id:
+                # Even set_autopilot(False) creates a native TrafficManager.
+                if self._tm_used and actor.is_alive and 'vehicle' in actor.type_id:
                     actor.set_autopilot(False)
             except Exception:
                 pass
@@ -4492,6 +4529,7 @@ class AirSimClientWrapper:
         self.home_z = None
         self.last_image = None       # 最近一次航拍图片的绝对路径
         self.cruise_task = None
+        self.cruise_lease = None
         self.cruise_stop_flag = False
         self.cruise_info = {"running": False, "index": 0, "total": 0, "loop": 0, "loops": 0, "waypoint": ""}
         self.cap_lock = threading.Lock()   # capture_client 上的状态读取/截图串行化
@@ -4524,10 +4562,11 @@ class AirSimClientWrapper:
 
     async def _run(self, fn, timeout=30):
         """AirSim 是阻塞式 API，放到线程池执行，避免卡住 FastAPI 事件循环。"""
-        return await asyncio.wait_for(asyncio.to_thread(fn), timeout=timeout)
+        return await vln.run_blocking(fn, timeout)
 
-    async def connect(self, ip="127.0.0.1", port=41451):
-        status, settings_path = ensure_airsim_settings()
+    @vln.manual_control
+    async def connect(self, ip="127.0.0.1", port=41451, *, navigation=False):
+        status, settings_path = ("navigation", None) if navigation else ensure_airsim_settings()
         note = ""
         if status == "created":
             note = f"\n（本机缺少 AirSim 配置，已按仓库模板生成：{settings_path}；重启模拟器后生效）"
@@ -4536,13 +4575,14 @@ class AirSimClientWrapper:
 
         def _do():
             import airsim
-            c = airsim.MultirotorClient(ip=ip, port=port)
-            c.confirmConnection()
-            c.enableApiControl(True)
+            c = airsim.MultirotorClient(ip=ip, port=port, timeout_value=75)
+            c.ping()
+            if not c.isApiControlEnabled():
+                c.enableApiControl(True)
             c.armDisarm(True)
             try:
-                cap = airsim.MultirotorClient(ip=ip, port=port)
-                cap.confirmConnection()
+                cap = airsim.MultirotorClient(ip=ip, port=port, timeout_value=75)
+                cap.ping()
             except Exception:
                 cap = c
             return c, cap
@@ -4559,6 +4599,7 @@ class AirSimClientWrapper:
     async def state(self):
         return await self._run(self._state_sync, timeout=15)
 
+    @vln.manual_control
     async def takeoff(self, altitude=10.0, timeout=20):
         def _do():
             c = self._require()
@@ -4572,6 +4613,7 @@ class AirSimClientWrapper:
         st = await self.state()
         return f"✅ 已起飞并升到 {st['altitude']}m（x={st['x']}, y={st['y']}）"
 
+    @vln.manual_control
     async def land(self, timeout=20):
         def _do():
             c = self._require()
@@ -4588,6 +4630,7 @@ class AirSimClientWrapper:
         return (f"✅ 已降到地面高度并悬停，高度 {st['altitude']}m，"
                 f"状态={st['landed_state']}（如需完全落地请用 reset_drone 回起点）")
 
+    @vln.manual_control
     async def fly_to(self, x, y, altitude=30.0, speed=5.0, timeout=30):
         def _do():
             base_z = self.home_z if self.home_z is not None else 0.0
@@ -4650,6 +4693,7 @@ class AirSimClientWrapper:
             pts = [(x0 + size, y0), (x0 + size, y0 + size), (x0, y0 + size), (x0, y0)]
         return pts
 
+    @vln.manual_control(cruise=True)
     async def cruise(self, waypoints="", altitude=10.0, speed=6.0, loops=1):
         if self.cruise_task is not None and not self.cruise_task.done():
             return "⚠️ 已经在巡航中，先执行 stop_cruise 再重新规划航线"
@@ -4698,6 +4742,9 @@ class AirSimClientWrapper:
                 pass
 
     async def stop_cruise(self):
+        # A stop command from a different session must not cancel a VLN flight.
+        if self.cruise_task is None or self.cruise_task.done():
+            return "当前服务没有正在执行的巡航。"
         self.cruise_stop_flag = True
 
         def _do():
@@ -4711,7 +4758,7 @@ class AirSimClientWrapper:
             except Exception:
                 pass
 
-        await self._run(_do, timeout=20)
+        await vln.run_blocking(_do, 20, lease=self.cruise_lease)
         self.cruise_info["running"] = False
         st = await self.state()
         return f"🛑 已停止巡航并悬停，当前位置 x={st['x']} y={st['y']} 高度={st['altitude']}m"
@@ -4728,11 +4775,12 @@ class AirSimClientWrapper:
         return (f"🛰 巡航未在运行，当前位置 x={st['x']} y={st['y']} "
                 f"高度={st['altitude']}m 速度={st['speed']}m/s")
 
+    @vln.manual_control
     async def reset(self):
         def _do():
             c = self._require()
             c.reset()
-            c.confirmConnection()
+            c.ping()
             c.enableApiControl(True)
             c.armDisarm(True)
 
@@ -5019,6 +5067,7 @@ async def get_traffic_lights_impl(query: str, **kwargs) -> str:
     return "\n".join(result)
 
 
+@vln.manual_control
 async def cleanup_scene_impl(**kwargs) -> str:
     """（实际功能：清理环境）"""
     await carla_client.cleanup()
@@ -5873,43 +5922,21 @@ def _current_map_name() -> str:
 
 
 def _port_open(port: int) -> bool:
-    try:
-        s = socket.create_connection(("127.0.0.1", port), timeout=1)
-        s.close()
-        return True
-    except Exception:
-        return False
+    return vln.available(port)
 
 
-async def _wait_port(port: int, timeout: float = 120.0) -> bool:
-    deadline = time.time() + timeout
-    while time.time() < deadline:
+async def _wait_port(port: int, timeout: float = 120.0, process=None) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if process is not None and process.poll() is not None:
+            return False
         if _port_open(port):
             return True
         await asyncio.sleep(1)
     return False
 
 
-def _simulator_launch_info():
-    root = Path(__file__).parent.parent / "hutb"
-    shipping = root / "CarlaUE4" / "Binaries" / "Win64" / "CarlaUE4-Win64-Shipping.exe"
-    if shipping.exists():
-        return str(shipping), True, str(root)
-    root_exe = root / "CarlaUE4.exe"
-    if root_exe.exists():
-        return str(root_exe), False, str(root)
-    return None, False, None
-
-
-def _kill_simulator_processes():
-    taskkill = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "taskkill.exe")
-    for name in ("CarlaUE4-Win64-Shipping.exe", "CarlaUE4.exe"):
-        try:
-            subprocess.run([taskkill, "/F", "/IM", name], capture_output=True, text=True, timeout=15)
-        except Exception:
-            pass
-
-
+@vln.manual_control
 async def switch_sim_mode_impl(mode: str = "car") -> str:
     """重启模拟器进程并以指定 GameMode 启动：car -> ?GAME=CARLA，air -> ?GAME=AIR。
     不用 load_world 热切换：实测 ?GAME 选项会让 UE 主线程卡死。
@@ -5922,86 +5949,117 @@ async def switch_sim_mode_impl(mode: str = "car") -> str:
     else:
         return "❌ 不支持的模式，只能是 car（小车）或 air（无人机）"
 
-    exe, needs_project, cwd = _simulator_launch_info()
+    exe, needs_project, cwd = sim_process.launch_info()
     if not exe:
         return "❌ 找不到 CarlaUE4 可执行文件，请确认项目里的 hutb 目录完整"
 
-    map_name = _current_map_name()
+    navigation = target == "air" and vln.camera_profile_available()
+    map_name = "Town10HD" if navigation else _current_map_name()
+    rpc_port = vln.CARLA_PORT if navigation else 2000
     game = "AIR" if target == "air" else "CARLA"
     world_name = f"{map_name}?GAME={game}"
     app_logger.info(f"🔁 重启模拟器切换模式: {world_name}")
 
-    _kill_simulator_processes()
+    ports = {2000, rpc_port, vln.CARLA_PORT, 41451}
+    blocked = "❌ 发现仍在运行的服务，已保留现有进程。请先手动关闭外部仿真器或检查端口占用。"
+    try:
+        if any(_port_open(port) for port in ports) and not sim_process.check_owned(exe):
+            return blocked
+        import gc
+        await carla_client.prepare_restart()
+        air_client.client = air_client.capture_client = air_client.home_z = None
+        gc.collect()
+    except Exception as exc:
+        return f"❌ 无法释放旧模拟器连接，已取消重启：{exc}"
+    try:
+        sim_process.stop_owned(exe)
+    except OSError as exc:
+        return f"❌ 无法安全关闭本项目的模拟器，已取消切换：{exc}"
+    if any(_port_open(port) for port in ports):
+        return blocked
     # 切无人机前先保证 AirSim 配置文件就位（AirSim 只在启动时读一次 settings.json）
-    if target == "air":
+    if target == "air" and not navigation:
         status, settings_path = ensure_airsim_settings()
         if status == "created":
             app_logger.info(f"📝 已生成 AirSim 配置: {settings_path}")
         elif status in ("existing-other", "no-template", "failed"):
             app_logger.warning(f"⚠️ AirSim 配置未就绪({status}): {settings_path}，无人机可能无法生成")
-    for _ in range(15):
-        if not _port_open(2000):
-            break
-        await asyncio.sleep(1)
     await asyncio.sleep(2)
+    for attempt in range(15):
+        try:
+            rpc_port = vln.launch_port(rpc_port, navigation=navigation)
+            break
+        except ValueError as exc:
+            if attempt == 14:
+                return f"❌ {exc}"
+            await asyncio.sleep(1)
 
     args = [exe]
     if needs_project:
         args.append("CarlaUE4")
     args += [
         world_name, "-windowed", "-ResX=1280", "-ResY=720",
-        "-carla-rpc-port=2000", "-quality-level=Epic", "-TexturePoolSize=2048",
+        f"-carla-rpc-port={rpc_port}", "-quality-level=Epic", "-TexturePoolSize=2048",
         "-unattended", "-nosound", "-UseVSync",
     ]
+    if navigation:
+        args.extend(["--settings", str(vln.CAMERA)])
     try:
-        subprocess.Popen(args, cwd=cwd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                         creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
+        process = sim_process.launch(args, cwd)
+        app_logger.info(f"模拟器进程 PID={process.pid}")
+        def log_exit():
+            code = process.wait()
+            app_logger.info(f"模拟器退出 PID={process.pid} code={code}")
+        threading.Thread(target=log_exit, daemon=True).start()
     except Exception as e:
         return f"❌ 启动模拟器失败：{e}"
 
-    if not await _wait_port(2000, 150):
-        return "❌ 模拟器 150 秒内没有监听 2000 端口，请查看 hutb\\CarlaAir.log 或手动启动 mcp.bat"
+    # The root launcher may exit after handing off to the shipping executable.
+    monitored = process if needs_project else None
+    if not await _wait_port(rpc_port, 150, monitored):
+        if monitored is not None and monitored.poll() is not None:
+            return f"❌ 模拟器启动时退出（退出码 {monitored.returncode}），请检查端口和 UE4 日志。"
+        return f"❌ 模拟器 150 秒内没有监听 {rpc_port} 端口，请查看 hutb\\CarlaAir.log 或手动启动 mcp.bat"
 
     # 重建 CARLA 客户端，清掉旧连接和旧场景状态
     def _reconnect_carla():
-        c = carla.Client("127.0.0.1", 2000)
+        c = carla.Client("127.0.0.1", rpc_port)
         c.set_timeout(30)
         return c, c.get_world()
 
     try:
-        client, world = await asyncio.wait_for(asyncio.to_thread(_reconnect_carla), timeout=60)
+        client, world = await vln.run_blocking(_reconnect_carla, 60)
     except Exception as e:
         return f"❌ 模拟器已启动，但 CARLA 连接失败：{e}"
 
+    if navigation:
+        vln.set_navigation_port(rpc_port)
     carla_client.client = client
+    carla_client.host = "127.0.0.1"
+    carla_client.port = rpc_port
     carla_client.world = world
-    carla_client.actors = []
-    carla_client.walker_controllers = {}
-    carla_client.walker_goals = {}
-    carla_client.current_view_mode = "spectator"
-    carla_client.view_target = None
-    carla_client._tm_used = False
-    air_client.client = None
-    air_client.home_z = None
 
     if target == "car":
         return (f"✅ 已重启为小车模式（{world_name}）。场景已清空，"
                 "要跟车请先生成车辆，再调 switch_view(third_person)。")
 
-    if not await _wait_port(41451, 90):
+    if not await _wait_port(41451, 90, monitored):
+        if monitored is not None and monitored.poll() is not None:
+            return f"❌ AIR 启动时退出（退出码 {monitored.returncode}）。"
         return (f"⚠️ 已以 AIR 模式启动（{world_name}），但 41451 端口 90 秒内未就绪。"
                 "请稍后点“🔗 连接无人机”重试。")
 
     try:
-        msg = await air_client.connect()
-        return f"✅ 已重启为无人机模式（{world_name}）。{msg}"
+        msg = await air_client.connect(navigation=navigation)
+        camera = "，已加载 VLN 相机配置，可点击「环境检查」核实画面" if navigation else ""
+        return f"✅ 已重启为无人机模式（{world_name}，CARLA 端口 {rpc_port}{camera}）。{msg}"
     except Exception as e:
         return f"⚠️ AIR 模式已启动，但无人机连接失败：{e}；请稍后点“🔗 连接无人机”重试"
 
 
 @mcp.tool()
 async def switch_sim_mode(mode: str = "car") -> str:
-    """切换仿真模式：mode=car（小车/CARLA）或 mode=air（无人机/AirSim）。会重载地图，场景清空。"""
+    """切换仿真模式：mode=car（小车/CARLA）或 mode=air（无人机/AirSim）。仅关闭本项目启动的模拟器，场景清空。"""
     return await switch_sim_mode_impl(mode)
 
 
@@ -6824,6 +6882,7 @@ async def export_sumo_demand(trajectory_path: str = "", out_path: str = "",
 # CARLA 落地：把生成的路网加载进 CARLA 并布景截图
 # ---------------------------------------------------------------------------
 
+@vln.manual_control
 async def run_road_in_carla_impl(layout: str = "straight",
                                  params_json: str = "{}",
                                  vehicle_count: int = 5,
@@ -6981,6 +7040,7 @@ async def list_carla_maps(host: str = "127.0.0.1", port: int = 2000) -> str:
 # OpenSCENARIO 场景播放
 # ---------------------------------------------------------------------------
 
+@vln.manual_control
 async def run_scenario_in_carla_impl(template: str = "lead_brake",
                                      xosc_path: str = "",
                                      xodr_layout: str = "straight",
@@ -7123,6 +7183,7 @@ async def run_scenario_in_carla(template: str = "lead_brake",
                                             host, port, map_name)
 
 
+@vln.manual_control
 async def run_traffic_light_demo_impl(map_name: str = "Town03",
                                       red_hold: float = 4.0,
                                       duration: float = 16.0,
@@ -8718,6 +8779,8 @@ class FastMCPGitHubAssistant:
             }
         ] 
 
+        self.tools.extend(vln.CHAT_TOOLS)
+
     def process_markdown(self, text):
         """在Python端处理Markdown格式"""
         result = text
@@ -8819,6 +8882,8 @@ class FastMCPGitHubAssistant:
 
         try:
             # 调用实际的工具实现函数（避免FastMCP装饰器问题）
+            if function_name in vln.TOOLS:
+                return {"success": True, "data": await vln.invoke(function_name, arguments)}
             if function_name == "connect_carla":
                 host = arguments.get("host", "localhost")
                 port = arguments.get("port", 2000)
@@ -10028,7 +10093,7 @@ class FastMCPGitHubAssistant:
                            "fly_drone_to", "capture_drone_image", "reset_drone",
                            "cruise_drone", "stop_cruise", "get_cruise_status",
                            "switch_sim_mode"}
-        if tool != "connect_carla" and tool not in _air_only_tools:
+        if tool != "connect_carla" and tool not in _air_only_tools and tool not in vln.TOOLS:
             healthy = False
             if carla_client.world is not None and getattr(carla_client, "client", None) is not None:
                 try:
@@ -10051,8 +10116,10 @@ class FastMCPGitHubAssistant:
         result = await self.execute_fastmcp_tool_call(tool_call)
         if result.get("success"):
             data = result.get("data")
+            if tool in vln.TOOLS:
+                return True, json.dumps(data, ensure_ascii=False)
             if isinstance(data, str):
-                return True, data
+                return not data.startswith("❌"), data
             return True, ("✅ 操作成功" if data else "❌ 操作失败")
         return False, result.get("error", "执行失败")
 
@@ -10460,7 +10527,9 @@ CARLA相关：
 
 # ============ FastAPI Web界面（AI对话版） ============
 
-app = FastAPI(title="FastMCP GitHub Assistant")
+app = FastAPI(title="FastMCP GitHub Assistant", lifespan=vln.lifespan)
+app.include_router(vln.router)
+
 
 # ===== 新增：文件下载接口 =====
 from fastapi.responses import FileResponse
@@ -10496,7 +10565,7 @@ def get_web_interface():
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>FastMCP GitHub Assistant - AI智能助手</title>
+        <title>HUTB 模拟器智能助手</title>
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
         <style>
             * { 
@@ -10891,6 +10960,7 @@ def get_web_interface():
 
                 .message-input {
                     min-height: 40px;
+                    width: 100%;
                 }
 
                 .send-button {
@@ -10976,12 +11046,44 @@ def get_web_interface():
             .qbtn-air { background: linear-gradient(135deg, #0ea5e9, #0284c7); box-shadow: 0 2px 8px rgba(14, 165, 233, 0.3); }
             .qbtn-car { background: linear-gradient(135deg, #22c55e, #16a34a); box-shadow: 0 2px 8px rgba(34, 197, 94, 0.3); }
             .quick-note { font-size: 0.8em; color: #94a3b8; margin-top: 4px; }
+            #drone-controls { scroll-margin:8px; }
+            .nav-check-row { display:grid; grid-template-columns:7em minmax(0,1fr); gap:8px; margin-top:6px; overflow-wrap:anywhere; }
+            .nav-check-ok { color:#126a55; font-weight:600; }
+            .nav-check-fail { color:#b32536; font-weight:600; }
+            .nav-tools { margin-top:10px; padding:12px; border-radius:12px; background:#edf4ff; border:1px solid #dbe7fa; }
+            .nav-tools .quick-btns { align-items:center; gap:7px; }
+            .nav-modes { display:inline-flex; padding:3px; gap:2px; background:#dce7fa; border-radius:10px; }
+            .nav-modes button,.nav-link { font:inherit; font-size:13px; font-weight:600; cursor:pointer; border:0; background:transparent; color:#405985; padding:6px 10px; border-radius:8px; }
+            .nav-modes button[aria-pressed=true] { background:white; color:#344ab3; box-shadow:0 1px 4px #21356620; }
+            .nav-link { color:#445ab4; background:#eff3ff; }
+            .nav-link:hover { background:#dce8ff; }
+            #navHint { font-size:13px; color:#475675; margin:8px 0 0; }
+            .nav-reply { text-align:left; overflow-wrap:anywhere; }
+            .nav-reply pre { white-space:pre-wrap; overflow-wrap:anywhere; margin:6px 0 14px; }
+            .nav-reply .quick-btns { margin-top:8px; }
+            .nav-reply img { width:100%; }
+            .nav-maps { display:flex; flex-direction:column; gap:18px; margin-top:10px; }
+            .nav-maps a { color:#4054a4; font-size:14px; text-decoration:underline; }
+            .nav-search,#qwenInput { width:100%; min-width:0; font:inherit; padding:9px 10px; border:1px solid #c5d4ed; border-radius:9px; margin:10px 0; }
+            .nav-choices { display:flex; flex-wrap:wrap; gap:6px; overflow:auto; max-height:132px; }
+            #navPrompt { order:2; display:flex; gap:8px; align-items:center; justify-content:space-between; background:#edf3ff; color:#364892; font-size:14px; border-radius:12px; margin-bottom:8px; padding:6px 10px; }
+            #navPrompt[hidden],.nav-tools [hidden] { display:none; }
+            .message-input { min-width:0; }
+            #qwenDialog { margin:auto; width:min(420px,92vw); border:none; border-radius:16px; padding:20px; color:#283951; box-shadow:0 20px 65px #0d183540; }
+            #qwenDialog::backdrop { background:#16214570; }
+            #qwenDialog p { font-size:14px; margin:8px 0; }
+            #qwenError { color:#a62b38; }
+            @media(max-width:560px) {
+                .nav-reply { max-width:100%; padding:10px; }
+                #navPrompt { flex-wrap:wrap; }
+            }
         </style>
     </head>
     <body>
         <div class="container">
             <div class="header">
                 <h1>🚀 HUTB 模拟器智能助手</h1>
+                <button class="nav-link" id="jumpDrone" type="button">🚁 无人机操作</button>
             </div>
 
             <div class="chat-container">
@@ -11169,7 +11271,7 @@ def get_web_interface():
         </div>
 
         <div class="week-group">
-            <div class="week-label"><span style="color:#0ea5e9;">🚁 无人机（AirSim）</span></div>
+            <div class="week-label" id="drone-controls"><span style="color:#0ea5e9;">🚁 无人机（AirSim）</span></div>
             <div class="quick-btns">
                 <button class="qbtn qbtn-air" onclick="runQuickTool('connect_air', {}, this)">🔗 连接无人机</button>
                 <button class="qbtn qbtn-air" onclick="runQuickTool('takeoff_drone', {}, this)">🛫 起飞</button>
@@ -11180,6 +11282,24 @@ def get_web_interface():
                 <button class="qbtn qbtn-air" onclick="runQuickTool('stop_cruise', {}, this)">🛑 停止巡航</button>
                 <button class="qbtn qbtn-air" onclick="runQuickTool('capture_drone_image', {}, this)">📷 航拍截图</button>
                 <button class="qbtn qbtn-air" onclick="runQuickTool('land_drone', {}, this)">🛬 降落</button>
+            </div>
+            <div class="nav-tools" aria-label="无人机导航" __VLN_VISIBILITY__>
+                <div class="quick-btns">
+                    <button class="qbtn qbtn-air" id="navMap">地图预览</button>
+                    <button class="qbtn qbtn-util" id="navSetup" hidden>导航安装说明</button>
+                    <button class="qbtn qbtn-util" id="navKey">设置 Qwen Key</button>
+                    <button class="qbtn qbtn-util" id="navCheck">环境检查</button>
+                </div>
+                <div class="quick-btns" style="margin-top:10px">
+                    <div class="nav-modes" role="group" aria-label="导航模式">
+                        <button id="navDirect" aria-pressed="true">地图直达</button>
+                        <button id="navVisual" aria-pressed="false">VLN 模式</button>
+                    </div>
+                    <button class="qbtn" id="navGo">前往地点</button>
+                    <button class="qbtn qbtn-util" id="navStatus">导航进度</button>
+                    <button class="qbtn qbtn-util" id="navCancel" disabled>取消导航</button>
+                </div>
+                <div id="navHint"></div>
             </div>
         </div>
 
@@ -11204,21 +11324,39 @@ def get_web_interface():
                     </div>
                 </div>
 
+                <div id="navPrompt" hidden>
+                    <span id="navPromptLabel"></span>
+                    <button class="nav-link" type="button" id="navExit">返回聊天</button>
+                </div>
                 <form class="input-form" onsubmit="return submitForm(event)">
                     <textarea 
                         id="messageInput" 
                         class="message-input" 
+                        aria-label="对话或导航目的地"
                         placeholder="问我任何 HUTB 模拟器相关问题，我会使用 FastMCP 工具来帮你操作..."
                         rows="2"
                         onkeydown="handleKeyPress(event)"
                     ></textarea>
-                    <button type="submit" class="send-button" id="sendButton">
-                        <i class="fas fa-paper-plane"></i>
+                    <button type="submit" class="send-button" id="sendButton" aria-label="发送">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 7 17M22 2l-7 20-5-9-8-4z"/></svg>
                     </button>
                 </form>
             </div>
         </div>
 
+        <dialog id="qwenDialog" aria-labelledby="qwenTitle">
+            <form id="qwenForm" autocomplete="off">
+                <h3 id="qwenTitle">设置 Qwen API Key</h3>
+                <p id="qwenInfo"></p>
+                <p>仅保存在当前 Windows 用户的加密文件中。自定义 VLN 指令将发给阿里云百炼解析。</p>
+                <input id="qwenInput" type="password" autocomplete="new-password" placeholder="输入百炼 API Key" aria-label="百炼 API Key" required maxlength="256">
+                <p id="qwenError" role="alert"></p>
+                <div class="quick-btns">
+                    <button type="button" class="nav-link" id="qwenClose">取消</button>
+                    <button class="qbtn" type="submit" id="qwenSave">加密保存</button>
+                </div>
+            </form>
+        </dialog>
         <script>
     function scrollToBottom() {
         var box = document.getElementById('messages');
@@ -11227,17 +11365,22 @@ def get_web_interface():
     window.addEventListener('load', scrollToBottom);
     var observer = new MutationObserver(scrollToBottom);
     var msgBox = document.getElementById('messages');
-    if (msgBox) observer.observe(msgBox, { childList: true, subtree: true });
+    if (msgBox) observer.observe(msgBox, { childList: true });
     </script>
 
 <script>
 function askExample(text) {
+    window.droneChat?.exit();
     document.getElementById('messageInput').value = text;
     submitMessage();
 }
 
 // ===== 周计划快捷按钮：直接执行FastMCP工具（不走AI） =====
 async function runQuickTool(tool, args, btn) {
+    if (tool === 'switch_sim_mode') {
+        const mode = args.mode === 'air' ? '__AIR_DESCRIPTION__' : '小车模式';
+        if (!confirm('将关闭本项目启动的 CarlaUE4 进程并清空场景，然后启动' + mode + '。继续吗？')) return;
+    }
     if (btn) { btn.disabled = true; btn.classList.add('running'); }
     const argStr = Object.entries(args || {}).map(([k, v]) => `${k}=${v}`).join(', ');
     addMessage(`⚡ 快捷执行：${tool}(${argStr})`, 'user');
@@ -11279,6 +11422,7 @@ async function submitMessage() {
     const input = document.getElementById('messageInput');
     const message = input.value.trim();
     if (!message) return;
+    if (window.droneChat?.handle(message)) return;
 
     addMessage(message, 'user');
     input.value = '';
@@ -11294,6 +11438,9 @@ async function submitMessage() {
         if (response.ok) {
             const result = await response.json();
             addMessage(result.message, 'assistant', result.tool_calls);
+            if (result.tool_calls?.some(call => call.function?.name === 'start_vln_task')) {
+                window.droneChat?.status();
+            }
             if (result.image_url) addImage(result.image_url);
         } else {
             addMessage('抱歉，发生了错误，请稍后重试。', 'assistant');
@@ -11387,16 +11534,20 @@ function showLoading(show) {
     }
 }
 </script>
+    <script src="__DRONE_CHAT_URL__"></script>
     </body>
     </html>
     """
-    return html_content
+    air = "无人机模式（Town10HD AIR，VLN 相机 1280 × 960）" if vln.camera_profile_available() else "无人机模式"
+    return (html_content.replace("__DRONE_CHAT_URL__", vln.chat_script_url())
+            .replace("__VLN_VISIBILITY__", "" if vln.tasks else "hidden")
+            .replace("__AIR_DESCRIPTION__", air))
 
 
 @app.get("/", response_class=HTMLResponse)
 async def index():
     """主页面 - AI对话界面"""
-    return get_web_interface()
+    return HTMLResponse(get_web_interface(), headers={"Cache-Control": "no-store"})
 
 
 @app.post("/chat")
@@ -11431,6 +11582,9 @@ async def run_tool(tool: str = Form(...), args: str = Form("{}")):
     except Exception:
         arguments = {}
     try:
+        if tool in vln.TOOLS:
+            data = await vln.invoke(tool, arguments)
+            return {"success": True, "tool": tool, "data": data, "message": data.get("message")}
         ok, message = await assistant.run_tool_direct(tool, arguments)
         payload = {"success": ok, "message": message, "tool": tool}
         if ok and tool == "capture_drone_image" and air_client.last_image:
@@ -11451,14 +11605,14 @@ def main():
 
     # 1. 提取公共逻辑：无论进入哪个模式，都先进行一次环境校验
     if not config.validate():
-        print("[WARN] 未配置有效的 DEEPSEEK_API_KEY：AI 对话不可用，网页快捷按钮仍可正常使用")
-        print("[INFO] 在项目根目录 .env 写入 DEEPSEEK_API_KEY=sk-xxx 后重启 mcp.bat 即可")
+        print("[WARN] 未配置有效的 DEEPSEEK_API_KEY：AI 对话不可用，网页快捷按钮仍可正常使用", file=sys.stderr)
+        print("[INFO] 在项目根目录 .env 写入 DEEPSEEK_API_KEY=sk-xxx 后重启 mcp.bat 即可", file=sys.stderr)
     else:
-        print("[OK] 环境配置验证通过")
+        print("[OK] 环境配置验证通过", file=sys.stderr)
 
     # 2. 根据命令行参数进行路由分发
     if len(sys.argv) > 1 and sys.argv[1] == "mcp":
-        print("[MCP] 启动 FastMCP AI助手 MCP/stdio 服务器...")
+        print("[MCP] 启动 FastMCP AI助手 MCP/stdio 服务器...", file=sys.stderr)
         mcp.run()
 
     elif len(sys.argv) > 1 and sys.argv[1] == "sse":

@@ -4,6 +4,56 @@
 
 基于 MCP 实现和具身人、无人车、无人机的大模型交互。
 
+## VLN 无人机导航
+
+Town10HD 导航源码、96 个地点和两张标注地图已放在 `vln/`。直接克隆或解压此版本即可。已有网页环境时，**只看地图可直接打开网页**，无需安装导航环境和模型。若不使用导航，在根目录的本地 `.env` 中设置 `VLN_ENABLED=0`，重启后会隐藏导航栏、停用三个导航工具，保留普通无人机操作。
+
+**[中文用户手册 · 安装与第一次飞行](vln/docs/用户使用手册.md)** · [命令行与算法](vln/README.md) · [第三方许可](vln/THIRD_PARTY_NOTICES.md)
+
+飞行需 Windows x64、Python 3.10 和配套的 `hutb` 目录。可以联接已有仿真器。需要先准备网页环境时，在根目录运行 `.\mcp.bat --setup-only`。这会检查仿真器和网页依赖，缺少仿真器目录时会调用下载器，不启动服务。
+
+**首次使用请双击 [install_vln.bat](install_vln.bat)**。选 1 安装轻量地图直达，选 2 安装 CPU 视觉导航，选 3 安装 NVIDIA CUDA 12.8 视觉导航。选 4 离线检查，选 5 修复。导航依赖装在 `vln/.venv`，与网页环境隔离。
+
+> 两种视觉版都包含地图直达，需 Git 和约 290 MB 模型，Python 依赖另计。MobileCLIP2-B 限非商业科研用途，请先查看第三方许可。只需地图直达可选 1，干净安装不会下载 PyTorch、CLIP、YOLO 或权重。
+
+日常启动仍用 `mcp.bat` 或下方手动启动方式。导航源码和地图随 MCP 一起更新，依赖发生变化时才需重新运行安装命令。
+
+1. 启动或重启主项目的网页服务，打开 [MCP 智能助手](http://127.0.0.1:3000/)，点击「无人机操作 → 地图预览」，搜索 `P11`。看地图无需启动仿真器。
+2. 飞行前切换到「无人机模式」，等待 Town10HD AIR 就绪。**切换会重启本项目登记的仿真器并清空场景**，已有适配场景时可直接检查。选「地图直达」或「VLN 模式」，点「环境检查」。
+3. 点「前往地点」，在聊天框输入 `文化中心正门`（地图直达）或 `文澜喷泉`（视觉导航）并发送。两个示例都可本地运行。自定义视觉指令会在确认后发给百炼解析。密钥请用「设置 Qwen Key」在本机保存，避免粘贴进对话框。
+
+<details>
+<summary>手动启动、复用已有环境及 MCP 工具参数</summary>
+
+用主项目的 Python 在根目录执行 `python -X utf8 -m uvicorn main_ai:app --app-dir llm --host 127.0.0.1 --port 3000`。网页与 `mcp.bat` 通过 `logs/hutb-owner.json` 登记本项目启动的仿真器。导航模型在独立工作进程中加载。
+
+默认使用 `vln/.venv` 和 `vln/Models`。复用已有环境时，可在主项目本地 `.env` 中指定以下绝对路径，保存后重启服务。仅在需要覆盖 CARLA 客户端时设置 `VLN_PYTHONPATH`，目录下应包含与模拟器匹配的 `carla` 和 `airsim` 包。
+
+```dotenv
+VLN_PYTHON=D:/VLN/.venv/Scripts/python.exe
+VLN_MODELS_DIR=D:/VLN/Models
+# VLN_PYTHONPATH=D:/VLN/hutb-client
+```
+
+`GET /vln/state` 仅查看当前任务、文件和端口。端口已连接但尚未检查时，`navigation_ready` 为 `null`。请求 `/vln/state?check=map_only` 或 `/vln/state?check=open` 可获取对应模式的实时检查结果，单次检查限时 40 秒。
+
+Windows 如果保留了 3000 端口，可将网页启动命令中的端口改为 3317，打开 [备用地址](http://127.0.0.1:3317/)。启动「无人机模式」时，导航服务会检查 CARLA RPC 和其后两个端口。默认 2000–2002 不可用时，依次尝试从 3200、22000 开始的端口组，网页会显示所选 RPC 端口并传给 VLN。设置 `VLN_CARLA_PORT` 可固定导航端口，冲突时会提示重试。小车模式仍使用 2000。
+
+通过 MCP 或网页 `POST /tool` 均可调用以下工具。网页请求使用表单字段 `tool` 和 JSON 字符串 `args`，结果在 `data` 中。
+
+| 工具 | 参数示例 |
+| --- | --- |
+| `start_vln_task` | `{"instruction":"找文澜喷泉","navigation_mode":"open","target_profile":"fountain","map_prior":"T10-P10","standoff_m":30}` |
+| `start_vln_task` | `{"instruction":"前往文化中心正门","navigation_mode":"map_only","map_prior":"T10-P11","standoff_m":30}` |
+| `get_vln_task_status` | `{"task_id":"启动时返回的任务编号"}` |
+| `cancel_vln_task` | `{"task_id":"启动时返回的任务编号"}` |
+
+同一份代码目录中的 Web、SSE 和 stdio 服务共享任务记录。启用 VLN 后，同一系统用户下的新版 CLI 和 MCP 即使位于不同目录，也会互斥控制本机 SimpleFlight。导航、手动飞行、巡航、切图和仿真重启需依次执行。请求超时后，后台调用结束才会释放控制权。起飞阶段取消会先完成垂直起飞，再刹停并确认悬停。停止巡航请在发起巡航的服务上操作。启动成功只代表已入队，轮询到 `phase=finished` 后检查 `status`。仅 `arrived` 表示到达。执行期间请保持发起任务的服务运行，避免从其他程序操控同一架无人机。
+
+任务有截图时，网页按结果标注图片。只有 `arrived` 显示「最终确认图」，目标丢失显示「最后检测画面」，取消显示「取消前画面」，其他结果显示「最后采集画面」。地图直达可以没有截图，以任务状态和报告为准。
+
+</details>
+
 
 ## 🏗️ 项目架构
 

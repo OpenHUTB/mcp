@@ -136,6 +136,9 @@ celerybeat.pid
 
 # Environments
 .env
+.env.*
+!.env.example
+*.dpapi
 .envrc
 .venv
 env/
@@ -212,3 +215,10 @@ llm/recordings/
 *.xosc
 *.xodr
 *.sumocfg
+
+# Local simulator and bootstrap downloads
+/hutb/
+/git_min.zip
+/hutb_downloader.exe
+/dependencies/prerequisites/
+/logs/hutb-owner.*

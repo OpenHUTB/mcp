@@ -4,6 +4,7 @@
 """
 
 import os
+import sys
 from pathlib import Path
 from dotenv import load_dotenv
 from typing import Optional
@@ -46,7 +47,7 @@ class Config:
         valid = True
             
         if not cls.DEEPSEEK_API_KEY:
-            print("错误: DEEPSEEK_API_KEY 未设置，AI功能将无法使用")
+            print("错误: DEEPSEEK_API_KEY 未设置，AI功能将无法使用", file=sys.stderr)
             valid = False
             
         return valid

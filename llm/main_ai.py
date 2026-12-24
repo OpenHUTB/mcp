@@ -4847,6 +4847,105 @@ async def actor_state_impl(actor_id: int) -> str:
             f"朝向={t.rotation.yaw:.0f}° 速度={speed} km/h")
 
 
+def _resolve_live_actor(actor_id):
+    """按 ID 解析仍存活的 actor；找不到或已销毁返回 None。
+
+    存活判据沿用 PR-A 结论：HUTB 2.10 下 get_actor(id) 对已销毁 actor
+    仍可能返回 is_alive=True，因此以存活列表 find 结果为准。
+    """
+    actor = _resolve_actor_by_id(actor_id)
+    if actor is None:
+        return None
+    try:
+        return carla_client.world.get_actors().find(actor.id)
+    except Exception:
+        return None
+
+
+async def teleport_actor_impl(actor_id: int, x: float, y: float, z: float,
+                              yaw: float = None, **kwargs) -> str:
+    """把指定 actor 传送到指定坐标；不传 yaw 时保留原朝向。"""
+    if carla_client.world is None:
+        await carla_client.connect('localhost', 2000)
+    if carla_client.world is None:
+        return "❌ 未连接到CARLA服务器，请先使用'连接CARLA服务器'命令进行连接"
+
+    live_actor = _resolve_live_actor(actor_id)
+    if live_actor is None:
+        return f"❌ ID={actor_id} 的 actor 不存在或已失效，请先用 list_actors 确认 ID"
+
+    try:
+        x, y, z = float(x), float(y), float(z)
+    except (TypeError, ValueError):
+        return "❌ 坐标参数 x/y/z 必须是数值"
+
+    rotation = live_actor.get_transform().rotation
+    if yaw is not None:
+        try:
+            rotation = carla.Rotation(yaw=float(yaw))
+        except (TypeError, ValueError):
+            return "❌ 朝向参数 yaw 必须是数值（角度）"
+
+    try:
+        live_actor.set_transform(carla.Transform(carla.Location(x, y, z), rotation))
+    except Exception as e:
+        return f"❌ 传送失败: {e}"
+    return (f"✅ ID={live_actor.id} 已传送到 ({x:.1f}, {y:.1f}, {z:.1f}) "
+            f"朝向={rotation.yaw:.0f}°")
+
+
+async def set_vehicle_speed_impl(actor_id: int, speed_kmh: float, **kwargs) -> str:
+    """按当前朝向为指定载具设定目标速度（km/h）；speed_kmh=0 表示停车。"""
+    if carla_client.world is None:
+        await carla_client.connect('localhost', 2000)
+    if carla_client.world is None:
+        return "❌ 未连接到CARLA服务器，请先使用'连接CARLA服务器'命令进行连接"
+
+    live_actor = _resolve_live_actor(actor_id)
+    if live_actor is None:
+        return f"❌ ID={actor_id} 的 actor 不存在或已失效，请先用 list_actors 确认 ID"
+    if 'vehicle' not in live_actor.type_id:
+        return f"❌ ID={actor_id} 不是车辆（type={live_actor.type_id}），无法设置行驶速度"
+
+    try:
+        speed_kmh = float(speed_kmh)
+    except (TypeError, ValueError):
+        return "❌ 速度参数必须是数值（km/h）"
+    if speed_kmh < 0:
+        return "❌ 速度不能为负数"
+
+    velocity = speed_kmh / 3.6  # km/h → m/s
+    forward = live_actor.get_transform().rotation.get_forward_vector()
+    try:
+        live_actor.set_target_velocity(
+            carla.Vector3D(forward.x * velocity, forward.y * velocity, 0.0))
+    except Exception as e:
+        return f"❌ 设置速度失败: {e}"
+    return f"✅ ID={live_actor.id} 目标速度={speed_kmh:.1f} km/h（沿当前朝向）"
+
+
+async def destroy_actor_impl(actor_id: int, **kwargs) -> str:
+    """删除指定的单个 actor（区别于 cleanup_scene 的全场清场）。"""
+    if carla_client.world is None:
+        await carla_client.connect('localhost', 2000)
+    if carla_client.world is None:
+        return "❌ 未连接到CARLA服务器，请先使用'连接CARLA服务器'命令进行连接"
+
+    live_actor = _resolve_live_actor(actor_id)
+    if live_actor is None:
+        return f"❌ ID={actor_id} 的 actor 不存在或已失效，请先用 list_actors 确认 ID"
+
+    type_id = live_actor.type_id
+    try:
+        live_actor.destroy()
+    except Exception as e:
+        return f"❌ 删除失败: {e}"
+    # 同步从客户端内部 actor 列表剔除，避免后续清场重复销毁
+    carla_client.actors = [a for a in carla_client.actors
+                           if getattr(a, 'id', None) != actor_id]
+    return f"✅ ID={actor_id}（{type_id}）已删除"
+
+
 async def spawn_vehicle_impl(query: str, count: int = 1, **kwargs) -> str:
     if carla_client.world is None:
         await carla_client.connect('localhost', 2000)
@@ -5498,6 +5597,25 @@ async def list_actors(kind: str = "vehicle", limit: int = 20) -> str:
 async def actor_state(actor_id: int) -> str:
     """查询指定 actor 的实时状态：位置、朝向、速度；actor_id 由 list_actors 返回"""
     return await actor_state_impl(actor_id)
+
+
+@mcp.tool()
+async def teleport_actor(actor_id: int, x: float, y: float, z: float,
+                        yaw: float = None) -> str:
+    """把指定 actor 传送到坐标 (x, y, z)；yaw 可选，不传则保留原朝向"""
+    return await teleport_actor_impl(actor_id, x, y, z, yaw=yaw)
+
+
+@mcp.tool()
+async def set_vehicle_speed(actor_id: int, speed_kmh: float) -> str:
+    """把指定车辆按当前朝向设定目标速度（km/h），speed_kmh=0 停车"""
+    return await set_vehicle_speed_impl(actor_id, speed_kmh)
+
+
+@mcp.tool()
+async def destroy_actor(actor_id: int) -> str:
+    """删除指定的单个 actor（与全场清场 cleanup_scene 不同，只删这一个）"""
+    return await destroy_actor_impl(actor_id)
 
 
 @mcp.tool()

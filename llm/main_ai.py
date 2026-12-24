@@ -4804,8 +4804,11 @@ async def list_actors_impl(kind: str = "vehicle", limit: int = 20) -> str:
     if carla_client.world is None:
         return "❌ 未连接到CARLA服务器，请先使用'连接CARLA服务器'命令进行连接"
 
-    kind_key = str(kind).lower()
-    bp_filter = _KIND_FILTERS.get(kind_key, "vehicle.*")
+    kind_key = str(kind).strip().lower()
+    if kind_key not in _KIND_FILTERS:
+        return (f"❌ 不支持的 kind={kind_key}，可选值："
+                f"{', '.join(_KIND_FILTERS.keys())}")
+    bp_filter = _KIND_FILTERS[kind_key]
     try:
         limit = max(1, int(limit))
     except (TypeError, ValueError):
@@ -4826,8 +4829,15 @@ async def actor_state_impl(actor_id: int) -> str:
     actor = _resolve_actor_by_id(actor_id)
     if actor is None:
         return f"❌ 找不到 ID={actor_id} 的 actor，请先用 list_actors 确认 ID"
-    if not actor.is_alive:
-        return f"❌ ID={actor_id} 的 actor 已失效"
+    # HUTB 2.10 下 world.get_actor(id) 对已销毁 actor 仍可能返回 is_alive=True，
+    # 因此以当前存活 actor 列表中的实际存在性作为存活判据
+    try:
+        live_actor = carla_client.world.get_actors().find(actor.id)
+    except Exception:
+        live_actor = None
+    if live_actor is None:
+        return f"❌ ID={actor_id} 的 actor 已失效（已从场景销毁）"
+    actor = live_actor
 
     t = actor.get_transform()
     loc = t.location

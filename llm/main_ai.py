@@ -33,6 +33,7 @@ current_dir = Path(__file__).parent
 # 所以这里显式把 llm 目录和 llm/src 都放进去，直接 python main_ai.py 才能 import src.*
 sys.path.insert(0, str(current_dir))
 sys.path.insert(0, str(current_dir/ "src"))
+from src import weather as weather_lib
 
 # ---- 车辆蓝图偏好：场景/演示里优先用「汽车」，避免抽到公交、货车、两轮车 ----
 _NON_CAR_MARKERS = (
@@ -723,64 +724,118 @@ class CarlaClient:
         vehicles = await self.spawn_vehicles(vehicle_type, count=1)
         return vehicles[0] if vehicles else None
 
-    async def set_weather(self, weather_type='clear'):
-        """设置天气"""
+    async def set_weather(self, weather_type='clear', intensity=1.0, transition=0.0, **overrides):
+        """设置天气（兼容旧接口，返回 bool）；新逻辑见 apply_weather。"""
+        result = await self.apply_weather(weather_type, intensity=intensity,
+                                          transition_s=transition,
+                                          overrides=overrides or None)
+        return bool(result.get("success"))
+
+    async def apply_weather(self, preset='clear', intensity=1.0, transition_s=0.0,
+                            overrides=None, jitter=0.0, seed=None):
+        """应用天气预设：支持强度缩放、参数覆盖和渐变过渡。
+
+        天气参数全部来自 src/weather.py，这里只负责落到 CARLA world 上。
+        """
         if self.world is None:
-            app_logger.error("❌ 未连接到CARLA服务器，请先调用connect_carla")
-            return False
-        
-        weather_presets = {
-            'clear': carla.WeatherParameters(
-                cloudiness=0, precipitation=0, precipitation_deposits=0,
-                wind_intensity=10, sun_azimuth_angle=0, sun_altitude_angle=75,
-                fog_density=0, fog_distance=0, wetness=0
-            ),
-            'rain': carla.WeatherParameters(
-                cloudiness=100, precipitation=80, precipitation_deposits=50,
-                wind_intensity=30, sun_azimuth_angle=0, sun_altitude_angle=15,
-                fog_density=10, fog_distance=100, wetness=60
-            ),
-            'fog': carla.WeatherParameters(
-                cloudiness=80, precipitation=0, precipitation_deposits=0,
-                wind_intensity=5, sun_azimuth_angle=0, sun_altitude_angle=30,
-                fog_density=90, fog_distance=50, wetness=20
-            ),
-            'light_fog': carla.WeatherParameters(  # ← 新增：薄雾
-                cloudiness=60, precipitation=0, precipitation_deposits=0,
-                wind_intensity=5, sun_azimuth_angle=0, sun_altitude_angle=45,
-                fog_density=25, fog_distance=80, wetness=10, fog_falloff=2.0
-            ),
-            'snow': carla.WeatherParameters(
-                cloudiness=80, precipitation=60, precipitation_deposits=80,
-                wind_intensity=20, sun_azimuth_angle=0, sun_altitude_angle=10,
-                fog_density=20, fog_distance=200, wetness=30
-            ),
-            'night': carla.WeatherParameters(
-                cloudiness=20, precipitation=0, precipitation_deposits=0,
-                wind_intensity=5, sun_azimuth_angle=0, sun_altitude_angle=-90,
-                fog_density=0, fog_distance=0, wetness=0
-            ),
-            'dawn': carla.WeatherParameters(  # 清晨弱光
-                cloudiness=40, precipitation=0, precipitation_deposits=0,
-                wind_intensity=5, sun_azimuth_angle=90, sun_altitude_angle=8,
-                fog_density=5, fog_distance=100, wetness=0
-            ),
-            'dusk': carla.WeatherParameters(  # 黄昏弱光
-                cloudiness=50, precipitation=0, precipitation_deposits=0,
-                wind_intensity=5, sun_azimuth_angle=270, sun_altitude_angle=6,
-                fog_density=5, fog_distance=100, wetness=0
-            ),
-            'overcast': carla.WeatherParameters(  # 阴天弱光
-                cloudiness=95, precipitation=0, precipitation_deposits=0,
-                wind_intensity=15, sun_azimuth_angle=0, sun_altitude_angle=35,
-                fog_density=0, fog_distance=0, wetness=0
-            ),
+            return {"success": False, "error": "未连接到CARLA服务器"}
+
+        try:
+            key, params = weather_lib.build(preset, intensity=intensity,
+                                            overrides=overrides, jitter=jitter, seed=seed)
+        except weather_lib.WeatherError as e:
+            return {"success": False, "error": str(e)}
+
+        try:
+            before = weather_lib.from_carla(self.world.get_weather())
+        except Exception:
+            before = dict(weather_lib.BASE_PARAMS)
+
+        # 过渡上限 30 秒，每 0.5 秒一帧，避免长时间阻塞对话
+        transition_s = max(0.0, min(30.0, float(transition_s or 0.0)))
+        steps = max(1, int(round(transition_s / 0.5))) if transition_s > 0 else 1
+        try:
+            if steps <= 1:
+                self.world.set_weather(weather_lib.to_carla(params, carla))
+            else:
+                for i in range(1, steps + 1):
+                    frame = weather_lib.blend(before, params, i / steps)
+                    self.world.set_weather(weather_lib.to_carla(frame, carla))
+                    await asyncio.sleep(transition_s / steps)
+        except Exception as e:
+            app_logger.error(f"❌ 应用天气失败: {e}")
+            return {"success": False, "error": f"应用天气失败: {e}"}
+
+        app_logger.info(f"🌦️ 天气切换为 {key}（{weather_lib.PRESETS[key]['label']}），强度 {intensity}，过渡 {transition_s}s")
+        return {
+            "success": True,
+            "preset": key,
+            "label": weather_lib.PRESETS[key]["label"],
+            "severity": weather_lib.PRESETS[key]["severity"],
+            "params": params,
+            "before": before,
+            "transition_s": transition_s,
+            "summary": weather_lib.describe(key, params),
+            "changes": weather_lib.diff_summary(before, params),
         }
-        if weather_type in weather_presets:
-            self.world.set_weather(weather_presets[weather_type])
-            app_logger.info(f"✅ 天气已设置为 {weather_type}")
-            return True
-        return False
+
+    async def get_weather(self):
+        """读取当前天气参数，失败返回 None。"""
+        if self.world is None:
+            return None
+        try:
+            return weather_lib.from_carla(self.world.get_weather())
+        except Exception:
+            return None
+
+    async def snapshot_spectator(self, out_dir=None, name="weather"):
+        """从当前观察者视角抓一张 PNG，用来确认天气效果。"""
+        if self.world is None:
+            return None
+
+        import queue as _queue
+        import datetime
+
+        if out_dir is None:
+            out_dir = str(Path(__file__).parent / "output" / "weather")
+        os.makedirs(out_dir, exist_ok=True)
+        ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+        path = os.path.join(out_dir, f"{name}_{ts}.png")
+
+        cam = None
+        try:
+            bp = self.world.get_blueprint_library().find('sensor.camera.rgb')
+            bp.set_attribute('image_size_x', '1280')
+            bp.set_attribute('image_size_y', '720')
+            bp.set_attribute('fov', '100')
+            transform = self.world.get_spectator().get_transform()
+            cam = self.world.spawn_actor(bp, transform)
+            q = _queue.Queue()
+            cam.listen(q.put)
+
+            image = None
+            for _ in range(60):
+                try:
+                    image = q.get(timeout=0.5)
+                    break
+                except _queue.Empty:
+                    await asyncio.sleep(0.1)
+            if image is None:
+                app_logger.warning("⚠️ 天气截图超时：相机没取到帧")
+                return None
+
+            image.save_to_disk(path)
+            return path if os.path.exists(path) else None
+        except Exception as e:
+            app_logger.warning(f"⚠️ 天气截图失败: {e}")
+            return None
+        finally:
+            if cam is not None:
+                try:
+                    cam.stop()
+                    cam.destroy()
+                except Exception:
+                    pass
 
     async def get_traffic_lights(self):
         """获取交通灯状态"""
@@ -4988,16 +5043,122 @@ async def spawn_overturned_vehicle_impl(vehicle_type: str = 'model3', reference_
         return f"✅ 已生成仰翻的{vehicle_type} (ID: {vehicle.id})，物理已禁用以保持姿态{loc_note}"
     return "❌ 仰翻车辆生成失败"
 
-async def set_weather_impl(weather_type: str) -> str:
-    """（实际功能：设置天气）"""
+async def set_weather_impl(weather_type: str = "clear", intensity: float = 1.0,
+                           transition: float = 0.0,
+                           cloudiness: float = None, precipitation: float = None,
+                           wind_intensity: float = None, fog_density: float = None,
+                           fog_distance: float = None, wetness: float = None,
+                           sun_altitude_angle: float = None, dust_storm: float = None,
+                           screenshot: bool = False) -> str:
+    """（实际功能：设置天气，支持预设 / 强度 / 单参数覆盖 / 渐变过渡）"""
     # 检查是否已连接到CARLA服务器
     if carla_client.world is None:
         return "❌ 未连接到CARLA服务器，请先使用'连接CARLA服务器'命令进行连接"
-    
-    weather_presets = {'clear': '晴天', 'rain': '雨天', 'fog': '雾天', 'snow': '雪天', 'night': '夜晚',
-                       'dawn': '清晨', 'dusk': '黄昏', 'overcast': '阴天'}
-    success = await carla_client.set_weather(weather_type.lower())
-    return f"✅ 天气已设置为 {weather_presets.get(weather_type.lower(), weather_type)}" if success else "❌ 不支持的天气类型"
+
+    overrides = {}
+    for key, value in (
+        ("cloudiness", cloudiness), ("precipitation", precipitation),
+        ("wind_intensity", wind_intensity), ("fog_density", fog_density),
+        ("fog_distance", fog_distance), ("wetness", wetness),
+        ("sun_altitude_angle", sun_altitude_angle), ("dust_storm", dust_storm),
+    ):
+        if value is not None:
+            overrides[key] = value
+
+    result = await carla_client.apply_weather(weather_type, intensity=intensity,
+                                              transition_s=transition,
+                                              overrides=overrides or None)
+    if not result.get("success"):
+        return f"❌ {result.get('error', '不支持的天气类型')}"
+
+    sev = weather_lib.SEVERITY_LABELS.get(result.get("severity"), "")
+    lines = [
+        f"✅ 天气已切换为「{result['label']}」（{result['preset']}，{sev}）",
+        f"   强度 {intensity:.2f}×" + (f"，过渡 {result['transition_s']:.1f}s" if result.get("transition_s") else ""),
+        f"   参数：{result['summary']}",
+    ]
+    if result.get("changes"):
+        lines.append(f"   变化：{result['changes']}")
+    if screenshot:
+        path = await carla_client.snapshot_spectator(name=result["preset"])
+        lines.append(f"📸 截图：{path}" if path else "📸 截图失败（相机未取到帧）")
+    return "\n".join(lines)
+
+async def generate_extreme_weather_impl(preset: str = "random", intensity: float = 1.1,
+                                        transition: float = 5.0, seed: int = None,
+                                        screenshot: bool = True) -> str:
+    """（实际功能：生成极端天气；preset=random 时从极端预设施机抽取）"""
+    if carla_client.world is None:
+        return "❌ 未连接到CARLA服务器，请先使用'连接CARLA服务器'命令进行连接"
+
+    wanted = (preset or "random").strip()
+    if wanted.lower() in ("random", "auto", "随机", "任意"):
+        key, params = weather_lib.random_extreme(
+            seed=seed,
+            intensity_range=(max(0.8, intensity - 0.2), min(2.0, intensity + 0.2)),
+        )
+        # 随机档已经算好强度，用参数覆盖落盘，避免二次缩放
+        result = await carla_client.apply_weather(key, intensity=1.0,
+                                                  transition_s=transition,
+                                                  overrides=params)
+        mode = "随机抽取"
+    else:
+        try:
+            key, _ = weather_lib.build(wanted, intensity=intensity, seed=seed)
+        except weather_lib.WeatherError as e:
+            return f"❌ {e}"
+        result = await carla_client.apply_weather(key, intensity=intensity,
+                                                  transition_s=transition)
+        mode = "指定预设"
+
+    if not result.get("success"):
+        return f"❌ {result.get('error', '极端天气生成失败')}"
+
+    meta = weather_lib.PRESETS[key]
+    is_extreme = meta["severity"] >= 3
+    lines = [
+        f"🌪️ 已生成极端天气「{meta['label']}」（{key}，{mode}）",
+        f"   等级：{weather_lib.SEVERITY_LABELS[meta['severity']]}" + ("" if is_extreme else "（提示：该预设不属于极端档，可换 heavy_rain / dust_storm / blizzard 等）"),
+        f"   强度 {intensity:.2f}×，过渡 {result['transition_s']:.1f}s",
+        f"   参数：{result['summary']}",
+    ]
+    if result.get("changes"):
+        lines.append(f"   变化：{result['changes']}")
+    if screenshot:
+        path = await carla_client.snapshot_spectator(name=f"extreme_{key}")
+        lines.append(f"📸 截图：{path}" if path else "📸 截图失败（相机未取到帧）")
+    return "\n".join(lines)
+
+async def list_weather_presets_impl(extreme_only: bool = False) -> str:
+    """（实际功能：列出全部天气预设）"""
+    items = weather_lib.list_presets(include_non_extreme=not extreme_only)
+    title = "极端天气预设" if extreme_only else "全部天气预设"
+    lines = [f"🌦️ {title}（共 {len(items)} 个）："]
+    for item in items:
+        mark = "🔥" if item["extreme"] else "•"
+        lines.append(f"{mark} {item['name']}（{item['label']}，{item['severity_label']}）：{item['desc']}")
+    lines.append("")
+    lines.append("用法：set_weather(weather_type=名称, intensity=1.0~2.0)；极端场景可直接用 generate_extreme_weather(preset=名称 或 random)。")
+    return "\n".join(lines)
+
+async def get_weather_impl() -> str:
+    """（实际功能：读取当前天气）"""
+    if carla_client.world is None:
+        return "❌ 未连接到CARLA服务器，请先使用'连接CARLA服务器'命令进行连接"
+
+    params = await carla_client.get_weather()
+    if params is None:
+        return "❌ 读取天气失败，CARLA 可能已断开"
+
+    key, label, distance = weather_lib.nearest_preset(params)
+    similar = f"最接近「{label}」({key})" if distance <= 0.35 else "当前参数是自定义组合，无完全匹配的预设"
+    lines = [
+        f"🌤️ 当前天气：{similar}",
+        f"   云量 {params['cloudiness']:.0f}%，降水 {params['precipitation']:.0f}%，风力 {params['wind_intensity']:.0f}%",
+        f"   能见度约 {params['fog_distance']:.0f} m，路面湿度 {params['wetness']:.0f}%，沙尘 {params['dust_storm']:.0f}%",
+        f"   太阳高度角 {params['sun_altitude_angle']:.0f}°，方位角 {params['sun_azimuth_angle']:.0f}°",
+    ]
+    return "\n".join(lines)
 
 
 async def get_traffic_lights_impl(query: str, **kwargs) -> str:
@@ -5442,14 +5603,58 @@ async def spawn_overturned_vehicle(vehicle_type: str = 'model3', reference_id: O
                                                relative_angle=relative_angle)
 
 @mcp.tool()
-async def set_weather(weather_type: str) -> str:
-    """设置仿真天气环境。weather_type 支持:
-        clear(晴天),
-        rain(雨天),
-        fog(雾天),
-        snow(雪天),
-        night(夜晚/弱光)"""
-    return await set_weather_impl(weather_type)
+@mcp.tool()
+async def set_weather(weather_type: str = "clear", intensity: float = 1.0,
+                      transition: float = 0.0,
+                      cloudiness: float = None, precipitation: float = None,
+                      wind_intensity: float = None, fog_density: float = None,
+                      fog_distance: float = None, wetness: float = None,
+                      sun_altitude_angle: float = None, dust_storm: float = None,
+                      screenshot: bool = False) -> str:
+    """设置仿真天气。weather_type 支持中英文预设（共 21 个）：
+
+    常规：clear(晴天) / cloudy(多云) / overcast(阴天) / light_rain(小雨) /
+          rain(中雨) / light_fog(薄雾) / fog(雾天) / snow(小雪) /
+          strong_wind(大风) / wet_road(雨后湿滑) / dawn(清晨) / dusk(黄昏) / night(夜晚)
+    极端：heavy_rain(暴雨) / thunderstorm(雷暴) / dense_fog(浓雾/团雾) /
+          heavy_snow(大雪) / blizzard(暴风雪) / dust_storm(沙尘暴) /
+          icing(路面结冰) / hurricane(台风)
+
+    intensity: 强度倍率 0.2~2.0（1.0 为预设原值）
+    transition: 过渡秒数（0~30，0=立即切换）
+    其余参数用于单独覆盖某个天气字段（如 fog_distance 能见度米数）
+    """
+    return await set_weather_impl(weather_type, intensity=intensity, transition=transition,
+                                  cloudiness=cloudiness, precipitation=precipitation,
+                                  wind_intensity=wind_intensity, fog_density=fog_density,
+                                  fog_distance=fog_distance, wetness=wetness,
+                                  sun_altitude_angle=sun_altitude_angle,
+                                  dust_storm=dust_storm, screenshot=screenshot)
+
+@mcp.tool()
+async def generate_extreme_weather(preset: str = "random", intensity: float = 1.1,
+                                   transition: float = 5.0, seed: int = None,
+                                   screenshot: bool = True) -> str:
+    """生成极端天气。preset 可填具体预设（heavy_rain 暴雨 / thunderstorm 雷暴 /
+    dense_fog 浓雾 / heavy_snow 大雪 / blizzard 暴风雪 / dust_storm 沙尘暴 /
+    icing 路面结冰 / hurricane 台风），也可填 random 随机抽取。
+
+    intensity: 强度倍率 0.2~2.0；transition: 渐变过渡秒数；
+    seed: 随机种子（相同种子结果可复现）；screenshot: 是否抓图确认效果。
+    """
+    return await generate_extreme_weather_impl(preset, intensity=intensity,
+                                               transition=transition, seed=seed,
+                                               screenshot=screenshot)
+
+@mcp.tool()
+async def list_weather_presets(extreme_only: bool = False) -> str:
+    """列出全部天气预设（extreme_only=True 只看极端天气），含中文名、等级和效果说明。"""
+    return await list_weather_presets_impl(extreme_only)
+
+@mcp.tool()
+async def get_weather() -> str:
+    """读取当前 CARLA 世界的天气参数，并给出最接近的预设名。"""
+    return await get_weather_impl()
 
 
 @mcp.tool()
@@ -7632,13 +7837,68 @@ class FastMCPGitHubAssistant:
                 "type": "function",
                 "function": {
                     "name": "set_weather",
-                    "description": "设置天气（clear/rain/fog）",
+                    "description": "设置天气。预设：clear晴天/cloudy多云/overcast阴天/light_rain小雨/rain中雨/light_fog薄雾/fog雾天/snow小雪/strong_wind大风/wet_road湿滑路面/dawn清晨/dusk黄昏/night夜晚/heavy_rain暴雨/thunderstorm雷暴/dense_fog浓雾/heavy_snow大雪/blizzard暴风雪/dust_storm沙尘暴/icing结冰/hurricane台风。支持中文名如'暴雨'",
                     "parameters": {
                         "type": "object",
                         "properties": {
-                            "weather_type": {"type": "string", "enum": ["clear", "rain", "fog", "snow", "night"]}
+                            "weather_type": {"type": "string", "description": "天气预设名（英文键或中文名）", "default": "clear"},
+                            "intensity": {"type": "number", "description": "强度倍率 0.2~2.0，1.0 为预设原值", "default": 1.0},
+                            "transition": {"type": "number", "description": "渐变过渡秒数 0~30，0=立即切换", "default": 0.0},
+                            "cloudiness": {"type": "number", "description": "覆盖云量 0~100"},
+                            "precipitation": {"type": "number", "description": "覆盖降水强度 0~100"},
+                            "wind_intensity": {"type": "number", "description": "覆盖风力 0~100"},
+                            "fog_density": {"type": "number", "description": "覆盖雾浓度 0~100"},
+                            "fog_distance": {"type": "number", "description": "覆盖能见度（米）"},
+                            "wetness": {"type": "number", "description": "覆盖路面湿度 0~100"},
+                            "sun_altitude_angle": {"type": "number", "description": "覆盖太阳高度角 -90~90"},
+                            "dust_storm": {"type": "number", "description": "覆盖沙尘强度 0~100"},
+                            "screenshot": {"type": "boolean", "description": "是否抓图确认效果", "default": False}
                         },
-                        "required": ["weather_type"]
+                        "required": []
+                    }
+                }
+            },
+            {
+                "type": "function",
+                "function": {
+                    "name": "generate_extreme_weather",
+                    "description": "一键生成极端天气并截图。preset 支持 heavy_rain暴雨/thunderstorm雷暴/dense_fog浓雾/heavy_snow大雪/blizzard暴风雪/dust_storm沙尘暴/icing路面结冰/hurricane台风，random 表示随机抽取",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "preset": {"type": "string", "description": "极端天气预设名或 random", "default": "random"},
+                            "intensity": {"type": "number", "description": "强度倍率 0.2~2.0", "default": 1.1},
+                            "transition": {"type": "number", "description": "渐变过渡秒数 0~30", "default": 5.0},
+                            "seed": {"type": "integer", "description": "随机种子，相同种子可复现"},
+                            "screenshot": {"type": "boolean", "description": "是否抓图确认效果", "default": True}
+                        },
+                        "required": []
+                    }
+                }
+            },
+            {
+                "type": "function",
+                "function": {
+                    "name": "list_weather_presets",
+                    "description": "列出全部天气预设（中文名、等级、效果说明），extreme_only=true 只看极端天气",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "extreme_only": {"type": "boolean", "description": "是否只列极端天气", "default": False}
+                        },
+                        "required": []
+                    }
+                }
+            },
+            {
+                "type": "function",
+                "function": {
+                    "name": "get_weather",
+                    "description": "读取当前天气参数（云量、降水、风力、能见度等）并匹配最接近的预设",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {},
+                        "required": []
                     }
                 }
             },
@@ -8908,11 +9168,47 @@ class FastMCPGitHubAssistant:
                 }
 
             elif function_name == "set_weather":
-                result = await carla_client.set_weather(arguments["weather_type"])
-                return {
-                    "success": True,
-                    "data": result
-                }
+                result = await set_weather_impl(
+                    weather_type=arguments.get("weather_type", "clear"),
+                    intensity=arguments.get("intensity", 1.0),
+                    transition=arguments.get("transition", 0.0),
+                    cloudiness=arguments.get("cloudiness"),
+                    precipitation=arguments.get("precipitation"),
+                    wind_intensity=arguments.get("wind_intensity"),
+                    fog_density=arguments.get("fog_density"),
+                    fog_distance=arguments.get("fog_distance"),
+                    wetness=arguments.get("wetness"),
+                    sun_altitude_angle=arguments.get("sun_altitude_angle"),
+                    dust_storm=arguments.get("dust_storm"),
+                    screenshot=arguments.get("screenshot", False),
+                )
+                if isinstance(result, str) and result.startswith("❌"):
+                    return {"success": False, "error": result}
+                return {"success": True, "data": result}
+
+            elif function_name == "generate_extreme_weather":
+                result = await generate_extreme_weather_impl(
+                    preset=arguments.get("preset", "random"),
+                    intensity=arguments.get("intensity", 1.1),
+                    transition=arguments.get("transition", 5.0),
+                    seed=arguments.get("seed"),
+                    screenshot=arguments.get("screenshot", True),
+                )
+                if isinstance(result, str) and result.startswith("❌"):
+                    return {"success": False, "error": result}
+                return {"success": True, "data": result}
+
+            elif function_name == "list_weather_presets":
+                result = await list_weather_presets_impl(
+                    extreme_only=arguments.get("extreme_only", False)
+                )
+                return {"success": True, "data": result}
+
+            elif function_name == "get_weather":
+                result = await get_weather_impl()
+                if isinstance(result, str) and result.startswith("❌"):
+                    return {"success": False, "error": result}
+                return {"success": True, "data": result}
 
             elif function_name == "set_synchronous_mode":
                 result = await carla_client.set_synchronous_mode(

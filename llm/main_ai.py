@@ -10,6 +10,7 @@ import sys
 import json
 import re
 import asyncio
+import html
 from pathlib import Path
 from fastapi import FastAPI, Form
 from fastapi.responses import HTMLResponse
@@ -52,9 +53,34 @@ from fastmcp import FastMCP
 from src.github_client import GitHubClient
 from src.config import config               
 from src.utils.logger import app_logger
+from src.bounding_box_export import export_fixture_frame, package_annotations, validate_work_paths
+from src.live_bbox_capture import capture_live_vehicle_bbox_frame
 
 # 创建FastMCP实例
 mcp = FastMCP("AI智能助手")
+
+
+@mcp.tool()
+def export_vehicle_bbox_frame(out_dir: str, fixture_path: str, frame_id: int,
+                              max_distance: Optional[float] = None) -> str:
+    """离线导出车辆三维框投影；fixture 必须显式标记为 synthetic-bounding-box-v1。
+
+    真实 CARLA 传感器接入保留在 src.bounding_box_export.export_live_frame，
+    本工具不连接模拟器、不切换地图，便于 MCP 客户端在离线环境验收。
+    """
+    validate_work_paths(out_dir, fixture_path)
+    return json.dumps(export_fixture_frame(out_dir, fixture_path, frame_id=frame_id,
+                                           max_distance=max_distance), ensure_ascii=False)
+
+
+@mcp.tool()
+def package_vehicle_annotations(out_dir: str, zip_path: str) -> str:
+    """将同帧 PNG/JSON 标注打包为可下载 ZIP。"""
+    validate_work_paths(out_dir, zip_path)
+    return package_annotations(out_dir, zip_path)
+
+
+mcp.tool()(capture_live_vehicle_bbox_frame)
 
 
 class CarlaClient:
@@ -8835,6 +8861,28 @@ class FastMCPGitHubAssistant:
                 }
             }
         ] 
+        self.tools.extend([
+            {"type": "function", "function": {
+                "name": "export_vehicle_bbox_frame",
+                "description": "离线导出同帧原始RGB PNG、带框预览PNG和车辆JSON标注",
+                "parameters": {"type": "object", "properties": {
+                    "out_dir": {"type": "string"}, "fixture_path": {"type": "string"},
+                    "frame_id": {"type": "integer"}, "max_distance": {"type": "number"}},
+                    "required": ["out_dir", "fixture_path", "frame_id"]}}},
+            {"type": "function", "function": {
+                "name": "package_vehicle_annotations",
+                "description": "打包原始训练图片、JSON标注和manifest为ZIP",
+                "parameters": {"type": "object", "properties": {
+                    "out_dir": {"type": "string"}, "zip_path": {"type": "string"}},
+                    "required": ["out_dir", "zip_path"]}}},
+            {"type": "function", "function": {
+                "name": "capture_live_vehicle_bbox_frame",
+                "description": "连接当前CARLA世界采集真实runtime单帧并返回训练ZIP位置，不切地图",
+                "parameters": {"type": "object", "properties": {
+                    "out_dir": {"type": "string"},
+                    "mode": {"type": "string", "enum": ["acceptance"]}},
+                    "required": ["out_dir"]}}}
+        ])
 
     def process_markdown(self, text):
         """在Python端处理Markdown格式"""
@@ -8936,6 +8984,23 @@ class FastMCPGitHubAssistant:
         app_logger.info(f"📝 参数: {arguments}")
 
         try:
+            if function_name == "export_vehicle_bbox_frame":
+                validate_work_paths(arguments["out_dir"], arguments["fixture_path"])
+                result = export_fixture_frame(
+                    arguments["out_dir"], arguments["fixture_path"],
+                    frame_id=int(arguments["frame_id"]),
+                    max_distance=arguments.get("max_distance"))
+                return {"success": True, "data": result}
+
+            elif function_name == "package_vehicle_annotations":
+                validate_work_paths(arguments["out_dir"], arguments["zip_path"])
+                result = package_annotations(arguments["out_dir"], arguments["zip_path"])
+                return {"success": True, "data": result}
+
+            elif function_name == "capture_live_vehicle_bbox_frame":
+                result = await asyncio.to_thread(capture_live_vehicle_bbox_frame, **arguments)
+                return {"success": True, "data": result}
+
             # 调用实际的工具实现函数（避免FastMCP装饰器问题）
             if function_name == "connect_carla":
                 host = arguments.get("host", "localhost")
@@ -10146,7 +10211,10 @@ class FastMCPGitHubAssistant:
                            "fly_drone_to", "capture_drone_image", "reset_drone",
                            "cruise_drone", "stop_cruise", "get_cruise_status",
                            "switch_sim_mode"}
-        if tool != "connect_carla" and tool not in _air_only_tools:
+        # Export tools either work offline or manage their own CARLA connection.
+        export_tools = {"export_vehicle_bbox_frame", "package_vehicle_annotations",
+                        "capture_live_vehicle_bbox_frame"}
+        if tool != "connect_carla" and tool not in _air_only_tools and tool not in export_tools:
             healthy = False
             if carla_client.world is not None and getattr(carla_client, "client", None) is not None:
                 try:
@@ -10171,6 +10239,8 @@ class FastMCPGitHubAssistant:
             data = result.get("data")
             if isinstance(data, str):
                 return True, data
+            if isinstance(data, dict):
+                return True, f"<pre>{html.escape(json.dumps(data, ensure_ascii=False, indent=2))}</pre>"
             return True, ("✅ 操作成功" if data else "❌ 操作失败")
         return False, result.get("error", "执行失败")
 

@@ -209,6 +209,9 @@ __marimo__/
 # ---- 场景生成产物（运行时生成，不入库）----
 llm/output/
 llm/recordings/
+/llm/work/
+/hutb/
+/hutb_downloader.exe
 *.xosc
 *.xodr
 *.sumocfg

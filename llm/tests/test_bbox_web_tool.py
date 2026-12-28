@@ -62,3 +62,7 @@ class BBoxWebToolTests(unittest.IsolatedAsyncioTestCase):
         result = await self.call_tool("export_vehicle_bbox_frame", {"success": False, "error": "路径错误"})
         self.assertEqual(result["message"], "路径错误")
         self.assertFalse(result["success"])
+
+
+if __name__ == "__main__":
+    unittest.main()

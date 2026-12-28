@@ -89,3 +89,7 @@ class OwnershipTests(unittest.TestCase):
                     handle.return_value.__enter__.return_value = 1
                     self.assertFalse(sim_process.stop_owned(exe))
                     stop.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

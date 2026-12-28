@@ -114,7 +114,7 @@ class IntegrationTests(unittest.IsolatedAsyncioTestCase):
 
     @unittest.skipUnless(app.vln.tasks, "VLN extension disabled")
     async def test_active_navigation_blocks_restarts_and_flight(self):
-        from vln.Main import runlog
+        from vln.main import runlog
         with (TemporaryDirectory() as root, patch.object(runlog, "RUNS", Path(root)),
               patch.object(runlog, "CONTROL_DIR", Path(root)),
               patch.object(app.sim_process, "stop_owned") as kill,
@@ -130,3 +130,7 @@ class IntegrationTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("VLN", await app.air_client.land())
             self.assertIn("VLN", await app.cleanup_scene_impl())
             self.assertIn("没有", await app.air_client.stop_cruise())
+
+
+if __name__ == "__main__":
+    unittest.main()

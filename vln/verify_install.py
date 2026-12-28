@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parent
 
 
 def main(profile):
-    sys.path.insert(0, str(ROOT / "Main"))
+    sys.path.insert(0, str(ROOT / "main"))
     import carla, airsim, cv2, numpy, openai, open_mission
     from mcp.server.mcpserver import MCPServer
     from PIL import Image

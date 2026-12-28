@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
 
-from Main import runlog, task_api
+from main import runlog, task_api
 import download_models as models
 
 
@@ -46,7 +46,7 @@ class DistributionTests(unittest.TestCase):
 
     def test_distinct_process_and_log_directory(self):
         command = [sys.executable, "-B", "-c", """
-from Main import runlog
+from main import runlog
 from pathlib import Path
 import sys
 runlog.CONTROL_DIR = Path(sys.argv[1])

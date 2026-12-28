@@ -21,12 +21,12 @@ class ReadinessTests(unittest.IsolatedAsyncioTestCase):
             tasks.check("map_only")
         argv = run.call_args.args[0]
         self.assertEqual(argv[0], "worker-python")
-        self.assertEqual(Path(argv[4]), bridge.VLN / "Main" / "readiness.py")
+        self.assertEqual(Path(argv[4]), bridge.VLN / "main" / "readiness.py")
         self.assertEqual(run.call_args.kwargs["env"], tasks.env)
         self.assertEqual(run.call_args.kwargs["cwd"], bridge.VLN)
 
     def setUp(self):
-        from vln.Main import runlog
+        from vln.main import runlog
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
@@ -97,3 +97,7 @@ class ReadinessTests(unittest.IsolatedAsyncioTestCase):
                 except bridge.ControlBusy:
                     await asyncio.sleep(.01)
             launch.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

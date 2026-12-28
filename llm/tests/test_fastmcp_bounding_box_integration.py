@@ -86,3 +86,7 @@ class FastMCPBoundingBoxIntegration(unittest.IsolatedAsyncioTestCase):
                 server.terminate()
                 try: server.wait(timeout=5)
                 except subprocess.TimeoutExpired: server.kill()
+
+
+if __name__ == "__main__":
+    unittest.main()

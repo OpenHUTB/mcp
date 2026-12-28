@@ -1,6 +1,6 @@
 # Town10HD 地图、模型与依赖来源
 
-[第三方许可与署名](THIRD_PARTY_NOTICES.md) · [专项模型训练记录](docs/Town10HD-model.md) · [软件引用](CITATION.cff)
+[第三方许可与署名](THIRD_PARTY_NOTICES.md) · [专项模型训练记录](../docs/vln/Town10HD-model.md) · [软件引用](CITATION.cff)
 
 ## 地图与坐标
 

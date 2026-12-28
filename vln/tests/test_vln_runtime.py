@@ -14,7 +14,7 @@ import cv2
 import airsim
 
 
-MAIN = Path(__file__).resolve().parents[1] / "Main"
+MAIN = Path(__file__).resolve().parents[1] / "main"
 sys.path.insert(0, str(MAIN))
 
 from camera import Detection, LandmarkDetector

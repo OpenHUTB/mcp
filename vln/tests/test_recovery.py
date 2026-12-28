@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from Main import runlog, task_api
+from main import runlog, task_api
 
 
 class RecoveryTests(unittest.TestCase):

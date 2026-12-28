@@ -17,7 +17,7 @@ class ControlLifecycle(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         if app.vln.tasks:
-            from vln.Main import runlog
+            from vln.main import runlog
             self.runlog = runlog
             for attr in ("RUNS", "CONTROL_DIR"):
                 change = patch.object(runlog, attr, self.root, create=True)
@@ -141,3 +141,7 @@ class ControlLifecycle(unittest.IsolatedAsyncioTestCase):
         await client.start_tick_loop()
         self.assertFalse(client.is_ticking)
         self.assertIsNone(client.tick_task)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -3,7 +3,6 @@ import argparse
 import hashlib
 import os
 from pathlib import Path
-import shutil
 import tempfile
 from urllib.request import urlopen
 
@@ -45,7 +44,13 @@ def ensure(path, check=False, repair=False, source=None):
     try:
         with (source / path.name).open("rb") if source else urlopen(base + path.name, timeout=90) as stream:
             with tmp.open("wb") as output:
-                shutil.copyfileobj(stream, output, 1024 * 1024)
+                total = (source / path.name).stat().st_size if source else int(getattr(stream, "headers", {}).get("Content-Length", 0) or 0)
+                done = 0
+                while chunk := stream.read(1024 * 1024):
+                    output.write(chunk)
+                    done += len(chunk)
+                    amount = f"{done * 100 // total}%" if total else f"{done // (1024 * 1024)} MiB"
+                    print(f"VLN_PROGRESS 获取 {path.name} · {amount}", flush=True)
         if digest(tmp) not in (valid if source else {expected}):
             raise ValueError("SHA-256 mismatch, discarded transfer")
         tmp.replace(path)

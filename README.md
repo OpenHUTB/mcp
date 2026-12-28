@@ -8,13 +8,13 @@
 
 Town10HD 导航源码、96 个地点和两张标注地图已放在 `vln/`。直接克隆或解压此版本即可。已有网页环境时，**只看地图可直接打开网页**，无需安装导航环境和模型。若不使用导航，在根目录的本地 `.env` 中设置 `VLN_ENABLED=0`，重启后会隐藏导航栏、停用三个导航工具，保留普通无人机操作。
 
-**[中文用户手册 · 安装与第一次飞行](vln/docs/用户使用手册.md)** · [命令行与算法](vln/README.md) · [第三方许可](vln/THIRD_PARTY_NOTICES.md)
+**[中文用户手册 · 安装与第一次飞行](docs/vln/用户使用手册.md)** · [命令行与算法](vln/README.md) · [第三方许可](vln/THIRD_PARTY_NOTICES.md)
 
 飞行需 Windows x64、Python 3.10 和配套的 `hutb` 目录。可以联接已有仿真器。需要先准备网页环境时，在根目录运行 `.\mcp.bat --setup-only`。这会检查仿真器和网页依赖，缺少仿真器目录时会调用下载器，不启动服务。
 
-**首次使用请双击 [install_vln.bat](install_vln.bat)**。选 1 安装轻量地图直达，选 2 安装 CPU 视觉导航，选 3 安装 NVIDIA CUDA 12.8 视觉导航。选 4 离线检查，选 5 修复。导航依赖装在 `vln/.venv`，与网页环境隔离。
+**首次使用**　双击 `mcp.bat`，在本机打开「无人机操作 → 安装与修复」，选择地图、CPU 或 NVIDIA 视觉版。网页显示安装进度，完成后切换到无人机模式。也可双击 [install_vln.bat](install_vln.bat) 使用命令行菜单。网页使用根目录 `.venv` 或配套 Conda，推理环境位于 `vln/.venv`。
 
-> 两种视觉版都包含地图直达，需 Git 和约 290 MB 模型，Python 依赖另计。MobileCLIP2-B 限非商业科研用途，请先查看第三方许可。只需地图直达可选 1，干净安装不会下载 PyTorch、CLIP、YOLO 或权重。
+> 两种视觉版都包含地图直达，需 Git 和约 290 MB 模型，Python 依赖另计。MobileCLIP2-B 限非商业科研用途，请先查看第三方许可。只需地图直达可选地图版，干净安装不会下载 PyTorch、CLIP、YOLO 或权重。
 
 日常启动仍用 `mcp.bat` 或下方手动启动方式。导航源码和地图随 MCP 一起更新，依赖发生变化时才需重新运行安装命令。
 
@@ -24,6 +24,8 @@ Town10HD 导航源码、96 个地点和两张标注地图已放在 `vln/`。直�
 
 <details>
 <summary>手动启动、复用已有环境及 MCP 工具参数</summary>
+
+默认检查 Web 环境，尝试启动本项目的模拟器，再启动 SSE 和网页。`.\mcp.bat --no-sim` 仅启动服务。`MCP_NO_BROWSER=1` 可关闭自动打开浏览器。默认端口对为 3000/3001，冲突时依次尝试 3317/3318 和 13317/13318。显式指定 `MCP_WEB_PORT` 或 `MCP_SSE_PORT` 时不自动换端口。
 
 用主项目的 Python 在根目录执行 `python -X utf8 -m uvicorn main_ai:app --app-dir llm --host 127.0.0.1 --port 3000`。网页与 `mcp.bat` 通过 `logs/hutb-owner.json` 登记本项目启动的仿真器。导航模型在独立工作进程中加载。
 
@@ -39,7 +41,7 @@ VLN_MODELS_DIR=D:/VLN/Models
 
 Windows 如果保留了 3000 端口，可将网页启动命令中的端口改为 3317，打开 [备用地址](http://127.0.0.1:3317/)。启动「无人机模式」时，导航服务会检查 CARLA RPC 和其后两个端口。默认 2000–2002 不可用时，依次尝试从 3200、22000 开始的端口组，网页会显示所选 RPC 端口并传给 VLN。设置 `VLN_CARLA_PORT` 可固定导航端口，冲突时会提示重试。小车模式仍使用 2000。
 
-通过 MCP 或网页 `POST /tool` 均可调用以下工具。网页请求使用表单字段 `tool` 和 JSON 字符串 `args`，结果在 `data` 中。
+通过 MCP 或网页 `POST /tool` 均可调用以下工具。网页使用同源地址，无 Origin 的脚本 POST 需设置请求头 `X-MCP-Client: 1`。请求使用表单字段 `tool` 和 JSON 字符串 `args`，结果在 `data` 中。详见[本地验收、接口访问和故障恢复](docs/vln/部署与验收.md)。
 
 | 工具 | 参数示例 |
 | --- | --- |

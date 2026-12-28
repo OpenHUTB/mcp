@@ -56,12 +56,12 @@ from src.utils.logger import app_logger
 from src import sim_process
 from src import vln_bridge as vln
 from src.bounding_box_export import export_fixture_frame, package_annotations, validate_work_paths
-from src.live_bbox_capture import capture_live_vehicle_bbox_frame
+from src.live_bbox_capture import capture_live_vehicle_bbox_frame as _capture_bbox
 
 # 创建FastMCP实例
 mcp = FastMCP("AI智能助手", lifespan=vln.lifespan)
 for vln_tool in vln.TOOLS.values():
-    mcp.tool()(vln_tool)
+    mcp.tool()(vln.mcp_adapter(vln_tool))
 
 
 @mcp.tool()
@@ -82,6 +82,12 @@ def package_vehicle_annotations(out_dir: str, zip_path: str) -> str:
     """将同帧 PNG/JSON 标注打包为可下载 ZIP。"""
     validate_work_paths(out_dir, zip_path)
     return package_annotations(out_dir, zip_path)
+
+
+@vln.manual_control
+async def capture_live_vehicle_bbox_frame(out_dir: str, mode: str = "acceptance") -> dict | str:
+    """采集本机 2000 端口车辆标注。需要临时同步模式，不能与导航同时运行。"""
+    return await vln.run_blocking(lambda: _capture_bbox(out_dir, mode), timeout=90)
 
 
 mcp.tool()(capture_live_vehicle_bbox_frame)
@@ -4830,15 +4836,17 @@ except Exception:
 
 async def connect_carla_impl(host: str = 'localhost', port: int = 2000) -> str:
     success = await carla_client.connect(host, port)
+    if not success:
+        return "❌ CARLA 连接未完成，请检查仿真器和当前导航任务。"
     # 双重保险：确认 world 真的获取到了
-    if success and carla_client.world is None:
+    if carla_client.world is None:
         try:
             carla_client.world = carla_client.client.get_world()
         except:
             pass
     if carla_client.world is None:
         return "❌ CARLA连接异常：无法获取world对象，请确认服务器已启动"
-    return "✅ CARLA服务器连接成功"
+    return f"✅ CARLA服务器连接成功（{carla_client.host}:{carla_client.port}）"
 
 
 # actor 类型过滤表：对外用中文语义别名，对内映射 CARLA 蓝图通配符
@@ -9061,7 +9069,7 @@ class FastMCPGitHubAssistant:
                 return {"success": True, "data": result}
 
             elif function_name == "capture_live_vehicle_bbox_frame":
-                result = await asyncio.to_thread(capture_live_vehicle_bbox_frame, **arguments)
+                result = await capture_live_vehicle_bbox_frame(**arguments)
                 return {"success": True, "data": result}
 
             # 调用实际的工具实现函数（避免FastMCP装饰器问题）
@@ -10717,6 +10725,7 @@ CARLA相关：
 
 app = FastAPI(title="FastMCP GitHub Assistant", lifespan=vln.lifespan)
 app.include_router(vln.router)
+app.middleware("http")(vln.web_access)
 
 
 # ===== 新增：文件下载接口 =====
@@ -11244,6 +11253,16 @@ def get_web_interface():
             .nav-modes button,.nav-link { font:inherit; font-size:13px; font-weight:600; cursor:pointer; border:0; background:transparent; color:#405985; padding:6px 10px; border-radius:8px; }
             .nav-modes button[aria-pressed=true] { background:white; color:#344ab3; box-shadow:0 1px 4px #21356620; }
             .nav-link { color:#445ab4; background:#eff3ff; }
+            .nav-installer { width:min(480px,92vw); max-height:90vh; overflow:auto; margin:auto; border:0; border-radius:16px; padding:24px; color:#283951; box-shadow:0 20px 65px #0d183540; font-size:14px; line-height:1.65; text-align:left; }
+            .nav-installer::backdrop { background:#16214570; }
+            .nav-installer h3 { font-size:19px; margin-bottom:6px; }
+            .nav-installer p:last-of-type { color:#536580; font-size:13px; margin:14px 0; overflow-wrap:anywhere; }
+            .nav-installer [role=status] { background:#f2f6fc; border-radius:8px; margin-top:14px; padding:10px; overflow-wrap:anywhere; }
+            .nav-installer [aria-busy=true] { border-left:3px solid #445ab4; }
+            .nav-installer > button:last-child { display:block; margin-left:auto; }
+            .nav-install-actions { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0; }
+            .nav-install-actions button:disabled { opacity:0.5; cursor:wait; }
+            .nav-install-actions .nav-recommended { background:#334fbe; color:white; }
             .nav-link:hover { background:#dce8ff; }
             #navHint { font-size:13px; color:#475675; margin:8px 0 0; }
             .nav-reply { text-align:left; overflow-wrap:anywhere; }
@@ -11474,7 +11493,7 @@ def get_web_interface():
             <div class="nav-tools" aria-label="无人机导航" __VLN_VISIBILITY__>
                 <div class="quick-btns">
                     <button class="qbtn qbtn-air" id="navMap">地图预览</button>
-                    <button class="qbtn qbtn-util" id="navSetup" hidden>导航安装说明</button>
+                    <button class="qbtn qbtn-util" id="navSetup">安装与修复</button>
                     <button class="qbtn qbtn-util" id="navKey">设置 Qwen Key</button>
                     <button class="qbtn qbtn-util" id="navCheck">环境检查</button>
                 </div>
@@ -11727,8 +11746,11 @@ function showLoading(show) {
     </html>
     """
     air = "无人机模式（Town10HD AIR，VLN 相机 1280 × 960）" if vln.camera_profile_available() else "无人机模式"
-    return (html_content.replace("__DRONE_CHAT_URL__", vln.chat_script_url())
-            .replace("__VLN_VISIBILITY__", "" if vln.tasks else "hidden")
+    chat_url = vln.chat_script_url()
+    if not chat_url:
+        html_content = html_content.replace('<script src="__DRONE_CHAT_URL__"></script>', "")
+    return (html_content.replace("__DRONE_CHAT_URL__", chat_url)
+            .replace("__VLN_VISIBILITY__", "" if vln.tasks and chat_url else "hidden")
             .replace("__AIR_DESCRIPTION__", air))
 
 
@@ -11806,15 +11828,16 @@ def main():
     elif len(sys.argv) > 1 and sys.argv[1] == "sse":
         print("[MCP] 启动 FastMCP AI助手 SSE 服务端 (OpenClaw专用)...")
         # 监听 0.0.0.0 允许 Docker 跨环境访问，使用 3001 端口与 Web 端物理隔离
-        mcp.run(transport="sse", host="0.0.0.0", port=3001)
+        mcp.run(transport="sse", host="0.0.0.0", port=int(os.getenv("MCP_SSE_PORT", "3001")))
 
     else:
         print("[WEB] 启动 FastMCP AI助手 Web 对话界面...")
         host_ip = socket.gethostbyname(socket.gethostname())
-        print(f"[INFO] 本机访问地址: http://127.0.0.1:3000")
-        print(f"[INFO] 局域网访问地址: http://{host_ip}:3000")
+        web_port = int(os.getenv("MCP_WEB_PORT", "3000"))
+        print(f"[INFO] 本机访问地址: http://127.0.0.1:{web_port}")
+        print(f"[INFO] 局域网访问地址: http://{host_ip}:{web_port}")
         # 监听 0.0.0.0，保证 127.0.0.1 与局域网 IP 都能打开
-        uvicorn.run(app='main_ai:app', host='0.0.0.0', port=3000, reload=False)
+        uvicorn.run(app='main_ai:app', host='0.0.0.0', port=web_port, reload=False)
 
 @mcp.tool()
 async def generate_sumo_network(

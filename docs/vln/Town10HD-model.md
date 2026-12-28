@@ -1,6 +1,6 @@
 # Town10HD v1 · 14 类专项检测模型
 
-[下载页](https://github.com/MASPV/MCP-VLN/releases/tag/town10hd-v1) · [第三方许可](../THIRD_PARTY_NOTICES.md) · [模型安装](../README.md#地图和模型)
+[下载页](https://github.com/MASPV/MCP-VLN/releases/tag/town10hd-v1) · [第三方许可](../../vln/THIRD_PARTY_NOTICES.md) · [模型安装](../../vln/README.md#地图和模型)
 
 `town10hd-yolo26n-14class.pt` 是 MASPV 基于 Ultralytics 的 `yolo26n.pt` 在 Town10HD 场景微调的目标检测模型。视觉导航用它提议喷泉、篮球场和栈桥候选，再结合 YOLOE、机载深度和任务条件判断是否接近。地图直达不使用该权重。
 
@@ -12,7 +12,7 @@
 | 训练日期 | 2026-12-09（检查点记录） |
 | 训练方式 | 载入预训练权重，按 14 类标签微调，使用训练输出的 `best.pt` |
 | 发布处理 | 清除本机训练路径元数据，保持 14 个类别和 708 个张量不变。发布文件与训练原件的文件摘要不同。 |
-| 权重许可 | 上游检查点及发布记录标注 AGPL-3.0。参阅[许可原文](../licenses/AGPL-3.0.txt)和 [Ultralytics 授权说明](https://www.ultralytics.com/license)。 |
+| 权重许可 | 上游检查点及发布记录标注 AGPL-3.0。参阅[许可原文](../../vln/licenses/AGPL-3.0.txt)和 [Ultralytics 授权说明](https://www.ultralytics.com/license)。 |
 
 发布文件的 SHA-256 为 `01fee65912c515f4f55974e96eb5206076fae5abc8cbbc54e47dc228fd141cc7`。在 MCP 的 `vln/` 目录执行以下命令可单独核对默认路径下的文件。
 
@@ -22,14 +22,14 @@ Get-FileHash -Algorithm SHA256 .\Models\town10hd-yolo26n-14class.pt
 
 ## 数据和局限
 
-在 CarlaAir 的 [CARLA Town10HD 场景](../THIRD_PARTY_NOTICES.md#town10hd-场景与地图署名)中同步采集 RGB、实例分割和深度图。根据可见实例、场景组件范围及深度自动生成目标框，并抽查标注。原图分辨率为 1024 × 768。
+在 CarlaAir 的 [CARLA Town10HD 场景](../../vln/THIRD_PARTY_NOTICES.md#town10hd-场景与地图署名)中同步采集 RGB、实例分割和深度图。根据可见实例、场景组件范围及深度自动生成目标框，并抽查标注。原图分辨率为 1024 × 768。
 
 | 划分 | 图像 | 目标框 |
 | --- | ---: | ---: |
 | 训练 | 266 | 4,863 |
 | 验证 | 85 | 1,555 |
 
-道路样本按采集点分组。训练与验证中的球场、栈桥及选定喷泉来自同一场景实例的不同角度。结果只能描述该场景内的表现，不能推断新地图或实景精度。按类别的检出结果见[专项检测说明](../README.md#town10hd-专项检测)。
+道路样本按采集点分组。训练与验证中的球场、栈桥及选定喷泉来自同一场景实例的不同角度。结果只能描述该场景内的表现，不能推断新地图或实景精度。按类别的检出结果见[专项检测说明](../../vln/README.md#town10hd-专项检测)。
 
 ## 训练参数
 

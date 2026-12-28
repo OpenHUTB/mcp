@@ -13,6 +13,7 @@ build/
 dist/
 *.log
 *.sqlite
-Main/runs/
+main/runs/
 Ultralytics/
 TestPhoto/
+.installing.json*

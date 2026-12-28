@@ -408,6 +408,9 @@ def run_open(args, approach, *, map_only=False):
                 vision.restore_camera()
             except Exception as error:
                 report["camera_cleanup_error"] = str(error)
+        if (directory / "air_lost").exists():
+            report.update(status="simulator_lost", hover_stable=False,
+                          message="AIR 连接丢失，无法确认悬停，请重新检查仿真器。")
         save_json(directory / "result.json", report)
         progress("finished", {"result": report.get("status", "error")})
         print(report.get("message", "任务结束。"), flush=True)

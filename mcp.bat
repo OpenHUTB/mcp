@@ -13,15 +13,18 @@ set "PIP_TARGET="
 set "PIP_PREFIX="
 set "PIP_USER="
 set "SUMO_HOME=%CD%\hutb\sumo"
-if not exist "hutb\CarlaUE4.exe" (
+set "SHIPPING=hutb\CarlaUE4\Binaries\Win64\CarlaUE4-Win64-Shipping.exe"
+if /i "%~1"=="--no-sim" goto :web
+if not exist "%SHIPPING%" if not exist "hutb\CarlaUE4.exe" (
     if exist "hutb" (
         echo Incomplete hutb folder. Check hutb\CarlaUE4.exe.
         goto :failed
     )
     call :download hutb || goto :failed
-    if not exist "hutb\CarlaUE4.exe" goto :failed
+    if not exist "%SHIPPING%" if not exist "hutb\CarlaUE4.exe" goto :failed
 )
 
+:web
 REM Prefer an existing web environment. The VLN worker has its own interpreter.
 if exist ".venv\Scripts\python.exe" goto :webvenv
 if exist "%VENV_PATH%\python.exe" goto :conda
@@ -53,22 +56,33 @@ echo Web Python: "%PYTHON_EXE%"
 if /i "%~1"=="--setup-only" exit /b 0
 
 REM Don't open a stale page or attach to another project's service.
-"%PYTHON_EXE%" -c "from llm.src.sim_process import check_ports; check_ports((3000,3001))" || goto :busy
-"%PYTHON_EXE%" -X utf8 llm\src\sim_process.py
-if errorlevel 1 echo Warning: simulator startup failed. Existing sessions have been preserved.
-start "main_ai_sse" "%PYTHON_EXE%" -X utf8 "%MAIN_AI_PY%" sse
-start "main_ai" "%PYTHON_EXE%" -X utf8 "%MAIN_AI_PY%"
+set "PORTS_SELECTED="
+for /f "tokens=1,2" %%A in ('""%PYTHON_EXE%" -X utf8 llm\src\sim_process.py --pick-ports"') do (
+    set "MCP_WEB_PORT=%%A"
+    set "MCP_SSE_PORT=%%B"
+    set "PORTS_SELECTED=1"
+)
+if not defined PORTS_SELECTED goto :busy
+echo Web: http://127.0.0.1:%MCP_WEB_PORT%/  SSE: %MCP_SSE_PORT%
+if /i not "%~1"=="--no-sim" (
+    "%PYTHON_EXE%" -X utf8 llm\src\sim_process.py
+    if errorlevel 1 echo Warning: simulator startup failed. Existing sessions have been preserved.
+)
+set "START_FLAGS="
+if defined MCP_NO_BROWSER set "START_FLAGS=/b"
+start "main_ai_sse" %START_FLAGS% "%PYTHON_EXE%" -X utf8 "%MAIN_AI_PY%" sse
+start "main_ai" %START_FLAGS% "%PYTHON_EXE%" -X utf8 "%MAIN_AI_PY%"
 for /l %%i in (1,1,60) do (
-    curl.exe -fsS --noproxy "*" --max-time 2 -o NUL http://127.0.0.1:3000/vln/state 2>nul && goto :ready
-    timeout /t 1 /nobreak >nul
+    curl.exe -fsS --noproxy "*" --max-time 2 -o NUL http://127.0.0.1:%MCP_WEB_PORT%/vln/state 2>nul && goto :ready
+    powershell.exe -NoProfile -NonInteractive -Command "Start-Sleep -Milliseconds 800" >nul
 )
 echo Web service did not start. Check the main_ai window.
 goto :failed
 :ready
-start "" "http://127.0.0.1:3000/"
+if not defined MCP_NO_BROWSER start "" "http://127.0.0.1:%MCP_WEB_PORT%/"
 exit /b 0
 :busy
-echo Port 3000 or 3001 is occupied. Stop the previous service before restarting.
+echo Set MCP_WEB_PORT and MCP_SSE_PORT to two available ports.
 goto :failed
 
 :download
@@ -93,6 +107,6 @@ if "%~1"=="dependencies" (
 exit /b %errorlevel%
 
 :failed
-echo Setup failed. See vln\docs or README.md for manual setup.
+echo MCP startup failed. Check the Web Python environment, HUTB installation and README.md.
 if /i not "%~1"=="--setup-only" pause
 exit /b 1

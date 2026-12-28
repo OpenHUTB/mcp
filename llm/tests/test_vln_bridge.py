@@ -28,7 +28,7 @@ class ChatAssetTests(unittest.TestCase):
 @unittest.skipUnless(bridge.enabled, "VLN disabled")
 class NavigationTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        from vln.Main import runlog
+        from vln.main import runlog
         temp = TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
@@ -148,7 +148,7 @@ class NavigationTests(unittest.IsolatedAsyncioTestCase):
     @unittest.skipUnless(os.name == "nt", "Windows DPAPI")
     async def test_private_key_roundtrip_in_isolated_directory(self):
         import secrets
-        from vln.Main import language
+        from vln.main import language
         from unittest.mock import AsyncMock
         from starlette.requests import Request
         key = "sk-" + secrets.token_hex(16)
@@ -177,3 +177,7 @@ class NavigationTests(unittest.IsolatedAsyncioTestCase):
                 args = launch.call_args.args[0]
                 self.assertIn("--no-preview", args)
                 self.assertEqual(args[args.index("--mode")+1], mode)
+
+
+if __name__ == "__main__":
+    unittest.main()

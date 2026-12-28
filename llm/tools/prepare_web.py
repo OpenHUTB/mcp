@@ -7,7 +7,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 PROBE = (
     "import carla, airsim, fastapi, uvicorn, aiohttp, fastmcp, loguru, dotenv, "
-    "multipart, lxml, scenariogeneration, pandas, cv2; from pydantic import TypeAdapter"
+    "multipart, lxml, scenariogeneration, pandas, cv2; from pydantic import TypeAdapter; "
+    "import inspect; assert 'lifespan' in inspect.signature(fastmcp.FastMCP).parameters"
 )
 
 
@@ -19,7 +20,7 @@ def main():
                             "opencv-python-headless", "opencv-contrib-python-headless"}
     if providers - {"opencv-contrib-python"}:
         print("Warning: this environment has other OpenCV providers:", ", ".join(sorted(providers)),
-              "\nUse a clean project .venv for HUTB. See vln/docs.", file=sys.stderr)
+              "\nUse a clean project .venv for HUTB. See docs/vln.", file=sys.stderr)
     probe = [sys.executable, "-c", PROBE]
     if subprocess.run(probe, stderr=subprocess.DEVNULL).returncode == 0:
         return

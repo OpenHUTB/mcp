@@ -163,12 +163,15 @@ def main():
     client = None if args.check else wheel(args.hutb.resolve())
     if args.repair and not args.profile and not (folder / "pyvenv.cfg").exists():
         raise ValueError("没有可修复的环境，请先选择安装类型。")
+    print("VLN_PROGRESS 正在检查独立 Python 环境", flush=True)
     python = ensure_worker(folder, args.check)
     packages = installed(python)
     profile, skip = select_profile(args, marker, packages)
     print(f"VLN [{profile}] {python}", flush=True)
     if not args.check:
+        print("VLN_PROGRESS 准备软件包与 HUTB 客户端", flush=True)
         install_packages(python, client, profile, args.torch_index_url, args.repair)
+    print("VLN_PROGRESS 正在验证运行环境与模型", flush=True)
     verify(python, profile, skip, args)
     if not args.check and not (profile == "map" and "torch" in packages):
         config = dict(profile=profile, skip_models=skip, custom_index=bool(args.torch_index_url))
@@ -178,7 +181,9 @@ def main():
 
 if __name__ == "__main__":
     try:
-        main()
+        from main.runlog import maintenance
+        with maintenance():
+            main()
     except subprocess.CalledProcessError as error:
         print(f"VLN 检查或安装失败（退出码 {error.returncode}）。请查看上方错误。"
               "缺少依赖或权重损坏时，请在安装菜单选择 5 修复。", file=sys.stderr)

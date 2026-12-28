@@ -11,7 +11,7 @@ import airsim
 import cv2
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Main"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "main"))
 import flight
 import map_places
 import readiness

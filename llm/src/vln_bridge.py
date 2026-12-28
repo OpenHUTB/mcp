@@ -14,9 +14,9 @@ from threading import Event, Lock, Thread
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from pydantic import TypeAdapter
-from . import qwen_credentials, sim_process
+from . import qwen_credentials, sim_process, vln_setup
 
 ROOT = Path(__file__).resolve().parents[2]
 VLN = ROOT / "vln"
@@ -31,6 +31,42 @@ _lease = ContextVar("vehicle_lease", default=None)
 _rpc_pool = ThreadPoolExecutor(thread_name_prefix="sim-rpc")
 enabled = os.getenv("VLN_ENABLED", "1").lower() not in {"0", "false", "off"}
 disabled_reason = "VLN 已停用。" if not enabled else "内置 VLN 文件缺失，请检查 MCP 的 vln 目录。"
+
+
+def local_browser(request):
+    local = {"localhost", "127.0.0.1", "::1"}
+    return (request.client and request.client.host in local and request.url.hostname in local
+            and request.headers.get("origin") == f"{request.url.scheme}://{request.url.netloc}"
+            and request.headers.get("content-type", "").split(";")[0] == "application/json")
+
+
+async def web_access(request, call_next):
+    # Same-origin browser requests may use an IP address on this server, including LAN.
+    # Native clients without Origin explicitly opt in with a non-form header.
+    if request.method not in ("GET", "HEAD", "OPTIONS") or request.url.path.startswith("/vln/"):
+        host = request.url.hostname
+        local = request.scope.get("server")
+        hosts = {"localhost", "127.0.0.1", "::1"}
+        if local:
+            hosts.add(local[0])
+        hosts.update(x.strip().lower() for x in os.getenv("MCP_WEB_HOSTS", "").split(",") if x.strip())
+        origin = request.headers.get("origin")
+        if (host not in hosts or request.headers.get("sec-fetch-site") == "cross-site"
+                or (origin and origin != f"{request.url.scheme}://{request.url.netloc}")
+                or (not origin and request.method == "POST" and request.headers.get("x-mcp-client") != "1")):
+            return JSONResponse({"success": False, "detail": "请使用同源网页，脚本请求请设置 X-MCP-Client: 1。"}, 403)
+    return await call_next(request)
+
+
+def mcp_adapter(fn):
+    """Return a structured failure to MCP while keeping internal validation strict."""
+    @wraps(fn)
+    async def wrapped(*args, **kwargs):
+        try:
+            return await fn(*args, **kwargs)
+        except (ValueError, OSError, RuntimeError) as exc:
+            return {"success": False, "error": str(exc), "message": str(exc)}
+    return wrapped
 
 
 def ports_free(port):
@@ -85,15 +121,18 @@ def navigation_port():
 
 
 CARLA_PORT = 2000
-if enabled and (VLN / "Main/task_api.py").is_file():
+if enabled and (VLN / "main/task_api.py").is_file():
     # Import the bundled supervisor without putting the worker's packages on sys.path.
     sys.path.insert(0, str(ROOT))
     try:
-        from vln.Main.readiness import camera_profile
-        from vln.Main.task_api import (Tasks, run_path, save_json, shared_id,
+        from vln.main.runlog import installing
+        from vln.main.readiness import camera_profile
+        from vln.main.task_api import (Tasks, run_path, save_json, shared_id,
                                        dispatch_lock, ControlBusy)
         CARLA_PORT = navigation_port()
         env = os.environ.copy()
+        if env.get("VLN_LOG_DIR"):
+            env["VLN_LOG_DIR"] = str(Path(env["VLN_LOG_DIR"]).resolve())
         env["VLN_CARLA_PORT"] = str(CARLA_PORT)
         env["VLN_MODELS_DIR"] = str(MODELS.resolve())
         env.pop("PYTHONHOME", None)
@@ -239,15 +278,17 @@ def available(port):
 def setup_error(visual=False):
     if not tasks:
         return disabled_reason
+    if installing():
+        return "正在安装或检查导航组件，请稍后重试。"
     if not nonempty(PYTHON):
         return ("未找到 VLN 独立 Python 环境。可继续预览地图。"
-                "请双击 MCP 根目录的 install_vln.bat（命令行可用 py -3.10 vln/install.py），或配置 VLN_PYTHON 后重启服务。")
+                "请在本机点「安装与修复」或双击 MCP 根目录的 install_vln.bat（命令行可用 py -3.10 vln/install.py），或配置 VLN_PYTHON 后重启服务。")
     if visual:
         marker = PYTHON.parent.parent / "vln-install.json"
         if marker.is_file():
             try:
                 if json.loads(marker.read_text(encoding="utf-8")).get("profile") == "map":
-                    return "已安装地图直达。请双击 install_vln.bat 选 2 或 3 安装视觉导航。"
+                    return "已安装地图直达。请在本机点「安装与修复」或双击 install_vln.bat 选 2 或 3 安装视觉导航。"
             except (OSError, ValueError, AttributeError):
                 pass
         for name in ("yoloe-26s-seg.pt", "mobileclip2_b.ts"):
@@ -326,16 +367,21 @@ def console():
     return RedirectResponse("/#drone-controls", status_code=302)
 
 
-CHAT_SCRIPT = Path(__file__).with_name("drone_chat.js")
+CHAT_SCRIPT = ROOT / "llm/static/drone_chat.js"
 
 
 def chat_script_url():
-    version = hashlib.sha256(CHAT_SCRIPT.read_bytes()).hexdigest()[:16]
+    try:
+        version = hashlib.sha256(CHAT_SCRIPT.read_bytes()).hexdigest()[:16]
+    except OSError:
+        return ""
     return f"/assets/drone-chat.js?v={version}"
 
 
 @router.get("/assets/drone-chat.js")
 def drone_chat():
+    if not CHAT_SCRIPT.is_file():
+        raise HTTPException(404, "缺少无人机前端资源。")
     return FileResponse(CHAT_SCRIPT, media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
 
@@ -351,7 +397,7 @@ def map_image(kind: str):
     for directory in (VLN / "map_data", MODELS.parent / "map_data"):
         file = directory / MAP_IMAGES[kind]
         if file.is_file():
-            return FileResponse(file, media_type="image/png")
+            return FileResponse(file, media_type="image/png", headers={"Cache-Control": "private, max-age=3600"})
     raise HTTPException(404, f"请将 {MAP_IMAGES[kind]} 放到 vln/map_data。")
 
 
@@ -360,10 +406,7 @@ async def set_qwen_key(request: Request):
     if not tasks:
         raise HTTPException(404, disabled_reason)
     # Never send a secret through /chat, MCP tool arguments or validation error bodies.
-    local = {"localhost", "127.0.0.1", "::1"}
-    if (not request.client or request.client.host not in local or request.url.hostname not in local
-            or request.headers.get("origin") != f"{request.url.scheme}://{request.url.netloc}"
-            or request.headers.get("content-type", "").split(";")[0] != "application/json"):
+    if not local_browser(request):
         raise HTTPException(403, "请在本机使用 127.0.0.1 打开 MCP 首页后设置密钥。")
     if os.name != "nt" or not os.getenv("LOCALAPPDATA"):
         raise HTTPException(400, "此功能需要 Windows，其他平台请配置 DASHSCOPE_API_KEY。")
@@ -384,6 +427,20 @@ async def set_qwen_key(request: Request):
     return {"saved": True}
 
 
+@router.post("/vln/setup")
+def setup(request: Request, action: Literal["info", "map", "cpu", "gpu", "check", "repair"]):
+    if not tasks or not local_browser(request):
+        raise HTTPException(403, "请在运行 MCP 的电脑上通过 127.0.0.1 打开网页。")
+    if action == "info":
+        return vln_setup.snapshot()
+    if active():
+        raise HTTPException(409, "请在导航结束后安装。")
+    try:
+        return vln_setup.start(action)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
 @router.get("/vln/state")
 def state(check: Literal["map_only", "open"] | None = None):
     """Keep polling lightweight. Only explicit checks and flight requests run the worker."""
@@ -392,6 +449,10 @@ def state(check: Literal["map_only", "open"] | None = None):
               "active": current, "setup": setup_error(), "visual": setup_error(True),
               "qwen_configured": qwen_credentials.configured(), "carla_port": CARLA_PORT,
               "carla": available(CARLA_PORT), "air": available(41451)}
+    if current:
+        progress = tasks.status(current)
+        for field in ("heartbeat_age_s", "heartbeat_stale", "cancel_requested", "air_lost"):
+            result[field] = progress.get(field)
     # An open port alone does not demonstrate that this is the expected simulator.
     result["navigation_ready"] = None if (not current and not result["setup"]
                                           and result["carla"] and result["air"]) else False

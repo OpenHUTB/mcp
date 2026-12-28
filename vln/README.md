@@ -1,6 +1,6 @@
 # Town10HD VLN
 
-**第一次用 MCP 网页？** 打开[中文用户手册](docs/用户使用手册.md)，从预览地图开始，按图完成「文化中心正门」地图直达和「文澜喷泉」视觉导航。两个示例均无需云端密钥。
+**第一次用 MCP 网页？** 打开[中文用户手册](../docs/vln/用户使用手册.md)，从预览地图开始，按图完成「文化中心正门」地图直达和「文澜喷泉」视觉导航。两个示例均无需云端密钥。
 
 用中文描述在 Town10HD 搜索地标，识别后用 RGB-D 定位并连续接近。CLI 和 MCP 共用同一个任务入口。相关设计见 [VLN 技术路线](Town10HD-VLN技术路线.md)。
 
@@ -10,7 +10,7 @@ MCP-VLN 的原创源代码采用 [Apache License 2.0](LICENSE)（`Apache-2.0`）
 
 模型权重、场景资产和第三方软件各自适用相应条款。分发集成了 YOLO 或 CLIP 的程序时，请核对 AGPL 的适用范围。MobileCLIP2-B 的上游模型条款限非商业科研用途。详见[第三方声明](THIRD_PARTY_NOTICES.md)。
 
-论文或报告中引用本软件时，请使用 [CITATION.cff](CITATION.cff) 中的署名和仓库地址，并注明所用提交。使用专项模型时请另记 [Town10HD v1](docs/Town10HD-model.md)。
+论文或报告中引用本软件时，请使用 [CITATION.cff](CITATION.cff) 中的署名和仓库地址，并注明所用提交。使用专项模型时请另记 [Town10HD v1](../docs/vln/Town10HD-model.md)。
 
 ## 与 HUTB 集成
 
@@ -36,8 +36,8 @@ py -3.10 install.py --check
 启动 Town10HD AIR 后，可在 `vln/` 目录用实际飞行环境检查。地图直达不依赖视觉模型。第二条命令还会验证模型文件和实时 RGB、深度图。检查不解锁无人机、不调整相机、不向云端发送数据。
 
 ```powershell
-.\.venv\Scripts\python.exe -X utf8 Main/readiness.py --mode map_only
-.\.venv\Scripts\python.exe -X utf8 Main/readiness.py --mode open
+.\.venv\Scripts\python.exe -X utf8 main/readiness.py --mode map_only
+.\.venv\Scripts\python.exe -X utf8 main/readiness.py --mode open
 ```
 
 MCP 提交任务前会自动执行对应模式的检查。服务使用工作进程的 Python 和环境变量，检查失败或超时不会入队。视觉检查只接受仓库登记的模型校验值，专项权重可省略。检查不运行模型推理，不验证云端密钥额度。RGB 应为 1280 × 960，深度图按实际尺寸校验。
@@ -75,13 +75,13 @@ py -3.10 download_models.py --source-dir ".\offline"
 
 ```powershell
 # 默认模式，解析中文描述并按需复核
-& '.\.venv\Scripts\python.exe' Main\main.py --instruction '找一个带浅色边线的绿色球场，在距目标表面30米处悬停'
+& '.\.venv\Scripts\python.exe' main\main.py --instruction '找一个带浅色边线的绿色球场，在距目标表面30米处悬停'
 
 # 固定测试描述，纯本地。提前停止观察时会返回 search_incomplete
-& '.\.venv\Scripts\python.exe' Main\main.py --mode open --target court --instruction '测试绿色球场' --cloud-budget 0 --max-viewpoints 2 --no-preview
+& '.\.venv\Scripts\python.exe' main\main.py --mode open --target court --instruction '测试绿色球场' --cloud-budget 0 --max-viewpoints 2 --no-preview
 
 # 按地图坐标直达文化中心正门
-& '.\.venv\Scripts\python.exe' Main\main.py --mode map_only --map-prior T10-P11 --standoff 30
+& '.\.venv\Scripts\python.exe' main\main.py --mode map_only --map-prior T10-P11 --standoff 30
 ```
 
 `--target court|pier|fountain` 用固定视觉描述做可复现实验，自然语言入口会提取目标和属性。无有效百炼配置时可用固定描述和 `--cloud-budget 0` 运行本地测试。自然语言与云端复核读取 `DASHSCOPE_API_KEY`，或沿用现有 Windows 用户加密配置。云端不确定和失败的候选记入报告，搜索继续。
@@ -93,7 +93,7 @@ py -3.10 download_models.py --source-dir ".\offline"
 唯一匹配时优先飞往附近观察点并朝地点取景。目标锁定和悬停由机载视觉及深度测量决定。
 
 ```powershell
-& '.\.venv\Scripts\python.exe' Main\main.py --mode open --instruction '找一个带浅色边线的绿色球场，在距目标表面30米处悬停'
+& '.\.venv\Scripts\python.exe' main\main.py --mode open --instruction '找一个带浅色边线的绿色球场，在距目标表面30米处悬停'
 ```
 
 可以用 `--map-prior '长青里球场'` 手动指定，或用 `--no-map-prior` 关闭地图地点检索。`--cloud-budget 0` 同时关闭文本模型地图兜底和云端视觉复核。任务 `result.json` 的 `map_lookup` 记录命中、匹配原因和候选编号，`map_prior` 保存所用地点。
@@ -104,6 +104,8 @@ py -3.10 download_models.py --source-dir ".\offline"
 
 ## MCP
 
+优先使用根目录的 MCP 服务。下面的 stdio 服务仅供独立 CLI 项目备用，同一客户端只需配置其中一个入口，以免工具重名。
+
 在支持 stdio 的 MCP 客户端里添加一个本地服务。请将下方 C:/path/to/mcp/vln 替换为本机 `vln` 目录的绝对路径。
 
 ```json
@@ -111,7 +113,7 @@ py -3.10 download_models.py --source-dir ".\offline"
   "mcpServers": {
     "town10hd-vln": {
       "command": "C:/path/to/mcp/vln/.venv/Scripts/python.exe",
-      "args": ["-X", "utf8", "C:/path/to/mcp/vln/Main/mcp_server.py"]
+      "args": ["-X", "utf8", "C:/path/to/mcp/vln/main/mcp_server.py"]
     }
   }
 }
@@ -135,17 +137,19 @@ py -3.10 download_models.py --source-dir ".\offline"
 终端等价命令：
 
 ```powershell
-& '.\.venv\Scripts\python.exe' Main\main.py --mode map_only --map-prior T10-P11 --standoff 30
+& '.\.venv\Scripts\python.exe' main\main.py --mode map_only --map-prior T10-P11 --standoff 30
 ```
 
 ## 日志与验证
+
+可用环境变量 `VLN_LOG_DIR` 指定绝对路径。以下为默认位置。
 
 每次任务在 `MainLOG/<任务ID>/` 留下 `run.log`、`result.json` 和可用的目标或候选截图。开放地标任务另存 `status.json`，MCP Worker 另有启动输出 `worker.log`。历史运行目录可用于对照。日志不作为算法输入。
 
 开放任务的 `result.json` 记录专项权重和首次锁定图像的检测来源。任务取消或目标丢失时也可能保留 `target.png`。只有结果中的 `status` 为 `arrived` 才表示到达。日志可能包含指令、场景截图和本机路径，分享前请检查内容。
 
 ```powershell
-& '.\.venv\Scripts\python.exe' -X utf8 -m unittest TestSrc.test_vln_runtime
+& '.\.venv\Scripts\python.exe' -X utf8 -m unittest discover -s tests
 ```
 
 当前首版按场景几何生成 Town10HD 观察网格。视觉确认来自航拍图和深度。未完整观察计划点时，记录不可达或部分观测，返回 `search_incomplete`。RGB-D 空白建图和新地图的严格验收属于后续版本。

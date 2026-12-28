@@ -5,15 +5,15 @@ import os
 import re
 import sys
 import subprocess
-from time import monotonic, sleep
+from time import monotonic, sleep, time
 from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from datetime import datetime
 from pathlib import Path
-from threading import Lock
+from threading import Event, Lock, Thread
 from uuid import uuid4
 
 
-RUNS = Path(__file__).resolve().parents[1] / "MainLOG"
+RUNS = Path(os.getenv("VLN_LOG_DIR") or Path(__file__).resolve().parents[1] / "MainLOG").resolve()
 
 
 def new_run_id():
@@ -173,3 +173,86 @@ def flight_lock(run_id=None):
             yield
         finally:
             active.unlink(missing_ok=True)
+
+
+def heartbeat_age(directory):
+    try:
+        return round(max(0.0, time() - (directory / "heartbeat").stat().st_mtime), 1)
+    except OSError:
+        return None
+
+
+def _probe_air():
+    import socket
+    try:
+        with socket.create_connection(("127.0.0.1", 41451), timeout=0.5):
+            return True
+    except OSError:
+        return False
+
+
+def _watch(directory, stop, *, interval=2, grace=35):
+    """Runs inside the worker holding the flight lock, never kills by a stored PID."""
+    request = directory / "cancel.request"
+    misses, deadline = 0, None
+    while not stop.is_set():
+        try:
+            (directory / "heartbeat").touch()
+            if request.exists():
+                if deadline is None:
+                    deadline = monotonic() + grace
+                if monotonic() >= deadline and not stop.is_set():
+                    if (directory / "result.json").exists():
+                        return
+                    # No concurrent flight RPC on a hung client. Never claim hover on timeout.
+                    try:
+                        save_json(directory / "result.json", {
+                            "status": "cancel_timeout", "hover_stable": False,
+                            "message": "取消超时，导航进程已中止。悬停未确认，请检查仿真器中无人机的状态。"})
+                    finally:
+                        os._exit(124)
+            else:
+                misses = 0 if _probe_air() else misses + 1
+                if misses >= 3:
+                    (directory / "air_lost").touch()
+                    request.touch()
+        except OSError:
+            pass
+        stop.wait(interval)
+
+
+@contextmanager
+def worker_watch(directory, supervised):
+    stop = Event()
+    if supervised:
+        Thread(target=_watch, args=(directory, stop), daemon=True).start()
+    try:
+        yield
+    finally:
+        stop.set()
+
+
+INSTALL_RECORD = Path(__file__).resolve().parents[1] / ".installing.json"
+
+
+def installing():
+    record = read_record(INSTALL_RECORD)
+    return bool(record.get("started") and record["started"] == process_started(record.get("pid")))
+
+
+@contextmanager
+def maintenance():
+    # Serialize only the handoff with aircraft control. An upgrade must not lock
+    # other checkouts or the operator's manual controls during a long download.
+    with flight_lock():
+        if installing():
+            raise ControlBusy("本目录的导航组件正在安装或检查。")
+        pid = os.getpid()
+        started = process_started(pid)
+        if not started:
+            raise ControlBusy("无法登记安装进程。")
+        save_json(INSTALL_RECORD, {"pid": pid, "started": started})
+    try:
+        yield
+    finally:
+        INSTALL_RECORD.unlink(missing_ok=True)

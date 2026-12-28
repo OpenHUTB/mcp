@@ -147,5 +147,25 @@ def bootstrap():
     print(f"Started HUTB, PID {process.pid}")
 
 
+def service_ports():
+    import os
+    override = os.getenv("MCP_WEB_PORT") or os.getenv("MCP_SSE_PORT")
+    choices = [(int(os.getenv("MCP_WEB_PORT", 3000)), int(os.getenv("MCP_SSE_PORT", 3001)))]
+    if not override:
+        choices.extend([(3317, 3318), (13317, 13318)])
+    for pair in choices:
+        if pair[0] == pair[1] or not all(1 <= p <= 65535 for p in pair):
+            raise ValueError("Web 和 SSE 端口须不同，并在 1–65535 之间。")
+        try:
+            check_ports(pair)
+            return pair
+        except OSError:
+            continue
+    raise OSError(f"Web / SSE 端口不可用：{choices}")
+
+
 if __name__ == "__main__":
-    bootstrap()
+    if "--pick-ports" in sys.argv:
+        print(*service_ports())
+    else:
+        bootstrap()

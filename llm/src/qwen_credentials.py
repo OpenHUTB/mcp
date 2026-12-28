@@ -1,4 +1,4 @@
-"""Write the current user's Windows DPAPI file in the format read by vln/Main/language.py."""
+"""Write the current user's Windows DPAPI file in the format read by vln/main/language.py."""
 import ctypes
 from ctypes import wintypes
 import os

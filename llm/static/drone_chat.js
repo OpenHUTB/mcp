@@ -198,18 +198,65 @@
         $('navGo').disabled = checking || submitting || running;
         $('navCheck').disabled = checking || submitting || running;
     }
-    function setupGuide() {
-        const msg = say('两张地图可直接预览。飞行需要独立的 VLN 环境。');
-        msg.append(element('p','在运行 MCP 的电脑上准备 64 位 Python 3.10 和配套的 hutb 目录，然后双击 MCP 根目录的 install_vln.bat。'));
-        msg.append(element('strong','选 1 地图直达'));
-        msg.append(element('p','无需 PyTorch 和视觉模型。'));
-        msg.append(element('strong','选 2 CPU 视觉导航，或选 3 NVIDIA GPU 视觉导航（CUDA 12.8）'));
-        msg.append(element('p','两者都含地图直达，需 Git。先阅读 vln/THIRD_PARTY_NOTICES.md。MobileCLIP2-B 限非商业科研用途。'));
-        msg.append(element('p','选 4 离线检查，选 5 修复已有环境。安装后刷新网页，切换无人机模式并检查环境。详见 vln/docs/用户使用手册.md。'));
-        msg.scrollIntoView({block:'nearest'});
+    let setupPanel, setupTimer;
+    async function setupGuide() {
+        if (setupPanel?.isConnected) {
+            setupPanel.focus();
+            return;
+        }
+        const msg = setupPanel = element('dialog','','nav-installer');
+        const heading = element('h3','导航组件');
+        heading.id = 'navInstallerHeading';
+        msg.setAttribute('aria-labelledby', heading.id);
+        document.body.append(msg);
+        const info = element('p','正在检测设备…');
+        const actions = element('div','', 'nav-install-actions');
+        const note = element('p','地图版无需视觉模型。视觉版含地图，需 Git 和约 290 MB 权重，依赖另计。MobileCLIP2-B 限非商业科研，请先阅读 vln/THIRD_PARTY_NOTICES.md。');
+        const status = element('div','');
+        status.setAttribute('role','status');
+        const close = button('关闭', () => msg.close());
+        msg.addEventListener('close', () => { clearTimeout(setupTimer); msg.remove(); });
+        msg.append(heading, info, actions, status, note, close);
+        msg.showModal();
+        async function update(action = 'info') {
+            if (!msg.isConnected) return;
+            for (const btn of actions.children) btn.disabled = true;
+            try {
+                const data = await api('/vln/setup?action='+action, {
+                    method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'
+                });
+                if (!msg.isConnected) return;
+                const names = {map:'地图直达',cpu:'CPU 视觉',gpu:'NVIDIA 视觉'};
+                const busy = data.state === 'running';
+                info.textContent = '当前 · '+(names[data.installed] || '未检测到内置安装记录')+
+                    '　推荐 · '+names[data.recommended]+(data.git ? '' : '（未检测到 Git）');
+                status.textContent = data.message || '仅修改项目内的独立环境。安装时请保持服务运行。';
+                status.setAttribute('aria-busy',String(busy));
+                status.className = data.state === 'failed' ? 'nav-check-fail' : (data.state === 'done' ? 'nav-check-ok' : '');
+                actions.replaceChildren();
+                for (const [key,label] of Object.entries({...names,check:'离线检查',repair:'修复'})) {
+                    if (key === data.installed || (key === 'map' && data.installed)) continue;
+                    const btn = button((names[key] ? '安装 ' : '')+label, () => {
+                        if (data.installed && ['cpu','gpu'].includes(data.installed) && names[key] &&
+                            !confirm('将替换现有推理环境中的 PyTorch 版本，确定继续？')) return;
+                        update(key);
+                    });
+                    btn.disabled = busy ||
+                        (['cpu','gpu'].includes(key) && !data.git);
+                    if (key === data.recommended) btn.classList.add('nav-recommended');
+                    actions.append(btn);
+                }
+                if (busy) setupTimer = setTimeout(() => update(), 1200);
+            } catch (e) {
+                info.textContent = '也可双击 install_vln.bat 管理导航组件。';
+                status.textContent = e.message;
+                actions.replaceChildren(button('重新检测', () => update()));
+            }
+        }
+        await update();
     }
     function showSetup(state) {
-        $('navSetup').hidden = !(state.setup || state.visual);
+        $('navSetup').textContent = state.setup || state.visual ? '安装与修复' : '组件管理';
     }
     async function checkEnvironment() {
         if (checking || submitting || running) return;
@@ -264,7 +311,7 @@
             if (state.active) { follow(state.active);return; }
             const error = selectedMode === 'open' ? state.visual : state.setup;
             if (error) {
-                retry(text,selectedMode,error,button('导航安装说明',setupGuide));
+                retry(text,selectedMode,error,button('安装与修复',setupGuide));
                 return;
             }
             if (!state.carla || !state.air) {
@@ -326,7 +373,9 @@
                 return;
             }
             const details = d.planned ? ' · 已观察 '+d.visited+' / '+d.planned : d.place || d.target || '';
-            line.textContent = d.cancel_requested ? '正在取消，等待无人机停止…' :
+            line.textContent = d.air_lost ? 'AIR 连接丢失，正在结束任务…' :
+                d.heartbeat_stale ? '导航进程心跳异常，请检查仿真器。' :
+                d.cancel_requested ? '正在取消，等待无人机停止…' :
                 (phases[d.phase] || d.phase)+' '+details;
         } catch { line.textContent = '暂时无法读取导航状态，正在重试…'; }
         if (row === progress && running) timer = setTimeout(()=>poll(id,row),2200);

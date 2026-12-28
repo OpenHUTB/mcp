@@ -51,6 +51,8 @@ class Tasks:
         def failed(reason):
             return {"ready": False, "checks": [], "error": reason}
 
+        if runlog.installing():
+            return failed("正在安装或检查导航组件，请稍后重试。")
         command = [self.python, "-B", "-X", "utf8", str(ROOT / "readiness.py"),
                    "--mode", mode, "--device", device]
         if not use_map:
@@ -189,7 +191,10 @@ class Tasks:
         status = runlog.read_record(status_file)
         if not isinstance(status.get("phase"), str) or status["phase"] in ("", "finished", "unknown"):
             status = {"phase": "recovering", "message": "任务仍在运行，等待更新进度，可请求取消。"}
-        return {**status, "task_id": task_id, "cancel_requested": (path / "cancel.request").exists()}
+        age = runlog.heartbeat_age(path)
+        return {**status, "task_id": task_id, "cancel_requested": (path / "cancel.request").exists(),
+                "heartbeat_age_s": age, "heartbeat_stale": age is not None and age > 10,
+                "air_lost": (path / "air_lost").exists()}
 
     def cancel(self, task_id):
         path = run_path(task_id)

@@ -12,7 +12,7 @@ from msgpackrpc.error import RPCError
 
 from flight import NavigationStopped
 from language import MIN_STANDOFF_M
-from runlog import flight_lock, new_run_id, run_logging, run_path, save_json
+from runlog import flight_lock, installing, worker_watch, new_run_id, run_logging, run_path, save_json
 
 PROGRAM = Path(__file__).resolve().parents[1]
 TARGET_LOSS_GRACE_SECONDS = 2.5
@@ -267,7 +267,9 @@ def main():
     with run_logging(args.run_dir):
         print(f"任务日志：{args.run_dir}", flush=True)
         try:
-            with flight_lock(args.run_id):
+            with flight_lock(args.run_id), worker_watch(args.run_dir, bool(args.run_id)):
+                if installing():
+                    raise RuntimeError("导航组件正在安装或检查，请稍后重试。")
                 from open_mission import run_open
                 return run_open(args, approach, map_only=args.mode == "map_only")
         except (OSError, RuntimeError, ValueError) as error:

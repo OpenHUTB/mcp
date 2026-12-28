@@ -1,5 +1,5 @@
 # FastMCP framework
-fastmcp>=0.9.0
+fastmcp>=2,<5
 
 # GitHub API client
 # PyGithub>=2.3.0

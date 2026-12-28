@@ -29,13 +29,13 @@
 | `ultralytics==8.4.115` | [对应版本许可证](https://github.com/ultralytics/ultralytics/blob/v8.4.115/LICENSE)，GNU AGPL v3 |
 | `clip` Python 包 | [Ultralytics/CLIP 固定提交](https://github.com/ultralytics/CLIP/blob/7ffa84b3bfa40c42ecc1c77147a855e69cb2dd40/LICENSE)，GNU AGPL v3 |
 | `yoloe-26s-seg.pt` | [Ultralytics Assets v8.4.0](https://github.com/ultralytics/assets/releases/tag/v8.4.0)，见 [Ultralytics 模型授权说明](https://www.ultralytics.com/license) |
-| `town10hd-yolo26n-14class.pt` | 基于 `yolo26n.pt` 微调。[发布记录](https://github.com/MASPV/MCP-VLN/releases/tag/town10hd-v1)和检查点标注 AGPL-3.0，见[训练与校验说明](docs/Town10HD-model.md)。 |
+| `town10hd-yolo26n-14class.pt` | 基于 `yolo26n.pt` 微调。[发布记录](https://github.com/MASPV/MCP-VLN/releases/tag/town10hd-v1)和检查点标注 AGPL-3.0，见[训练与校验说明](../docs/vln/Town10HD-model.md)。 |
 
 两份软件许可证原文一致，见 [GNU AGPL v3 全文](licenses/AGPL-3.0.txt)。Ultralytics 将其预训练模型和使用其训练代码生成的模型纳入默认 AGPL 授权说明。分发前请按实际包含的内容判断适用范围，保留版权与许可声明、标明修改并按条款提供对应源码。若修改受该协议覆盖的程序并允许用户经网络远程交互，请留意第 13 条对提供对应源码的要求。单独列出依赖或引用论文不能替代这些义务。
 
 ## Town10HD 场景与地图署名
 
-两张[地图](RESOURCES.md#地图与坐标)和[使用手册](docs/用户使用手册.md)中的场景画面涉及 CARLA Town10HD。转引场景画面时可随图保留下列说明，并补上自己的改动。
+两张[地图](RESOURCES.md#地图与坐标)和[使用手册](../docs/vln/用户使用手册.md)中的场景画面涉及 CARLA Town10HD。转引场景画面时可随图保留下列说明，并补上自己的改动。
 
 > Town10HD 场景资产来自 [CARLA 团队](https://github.com/carla-simulator/carla/tree/ue4-dev)，采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。MASPV 在 MCP-VLN 中基于场景俯视图制作「澄湾城区」地图，裁切、放大和编排局部视图，并添加虚构地名、门牌、编号与定位标注。
 

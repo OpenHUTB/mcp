@@ -173,6 +173,10 @@ MCP 工具（通过 `POST /tool` 接口直达，含连接健康探测与自动�
 
 ## 3. 参考
 
+### 3.1 车辆标注导出
+
+Issue #157 支持离线车辆标注和连接本机 CARLA 的 MCP 单帧采集，输出原始 RGB、带框预览、JSON 和训练 ZIP。[使用说明与验收记录](llm/docs/bounding_box_export.md)
+
 * [基于FastMCP框架的 Github 助手](https://github.com/wink-wink-wink555/ai-github-assistant)
 
 * [carla-mcp](https://github.com/shikharvashistha/carla-mcp)

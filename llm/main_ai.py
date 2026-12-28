@@ -10,6 +10,7 @@ import sys
 import json
 import re
 import asyncio
+import html
 from pathlib import Path
 from fastapi import FastAPI, Form
 from fastapi.responses import HTMLResponse
@@ -54,11 +55,36 @@ from src.config import config
 from src.utils.logger import app_logger
 from src import sim_process
 from src import vln_bridge as vln
+from src.bounding_box_export import export_fixture_frame, package_annotations, validate_work_paths
+from src.live_bbox_capture import capture_live_vehicle_bbox_frame
 
 # 创建FastMCP实例
 mcp = FastMCP("AI智能助手", lifespan=vln.lifespan)
 for vln_tool in vln.TOOLS.values():
     mcp.tool()(vln_tool)
+
+
+@mcp.tool()
+def export_vehicle_bbox_frame(out_dir: str, fixture_path: str, frame_id: int,
+                              max_distance: Optional[float] = None) -> str:
+    """离线导出车辆三维框投影；fixture 必须显式标记为 synthetic-bounding-box-v1。
+
+    真实 CARLA 传感器接入保留在 src.bounding_box_export.export_live_frame，
+    本工具不连接模拟器、不切换地图，便于 MCP 客户端在离线环境验收。
+    """
+    validate_work_paths(out_dir, fixture_path)
+    return json.dumps(export_fixture_frame(out_dir, fixture_path, frame_id=frame_id,
+                                           max_distance=max_distance), ensure_ascii=False)
+
+
+@mcp.tool()
+def package_vehicle_annotations(out_dir: str, zip_path: str) -> str:
+    """将同帧 PNG/JSON 标注打包为可下载 ZIP。"""
+    validate_work_paths(out_dir, zip_path)
+    return package_annotations(out_dir, zip_path)
+
+
+mcp.tool()(capture_live_vehicle_bbox_frame)
 
 
 class CarlaClient:
@@ -4815,6 +4841,185 @@ async def connect_carla_impl(host: str = 'localhost', port: int = 2000) -> str:
     return "✅ CARLA服务器连接成功"
 
 
+# actor 类型过滤表：对外用中文语义别名，对内映射 CARLA 蓝图通配符
+_KIND_FILTERS = {
+    "vehicle": "vehicle.*",
+    "car": "vehicle.*",
+    "walker": "walker.*",
+    "pedestrian": "walker.*",
+    "ped": "walker.*",
+    "prop": "static.prop.*",
+    "object": "static.prop.*",
+}
+
+
+def _actor_speed_kmh(actor) -> float:
+    """读取 actor 速度并换算为 km/h（m/s × 3.6）；读取失败返回 0.0。"""
+    try:
+        v = actor.get_velocity()
+        return round(math.sqrt(v.x ** 2 + v.y ** 2 + v.z ** 2) * 3.6, 1)
+    except Exception:
+        return 0.0
+
+
+def _format_actor_brief(actor, index: int) -> str:
+    loc = actor.get_location()
+    yaw = actor.get_transform().rotation.yaw
+    speed = _actor_speed_kmh(actor)
+    return (f"#{index} ID={actor.id} type={actor.type_id} "
+            f"位置=({loc.x:.1f}, {loc.y:.1f}, {loc.z:.1f}) "
+            f"朝向={yaw:.0f}° 速度={speed} km/h")
+
+
+async def list_actors_impl(kind: str = "vehicle", limit: int = 20) -> str:
+    """枚举场景中指定类型的 actor（只读，不生成/不修改任何载具）。"""
+    if carla_client.world is None:
+        await carla_client.connect('localhost', 2000)
+    if carla_client.world is None:
+        return "❌ 未连接到CARLA服务器，请先使用'连接CARLA服务器'命令进行连接"
+
+    kind_key = str(kind).strip().lower()
+    if kind_key not in _KIND_FILTERS:
+        return (f"❌ 不支持的 kind={kind_key}，可选值："
+                f"{', '.join(_KIND_FILTERS.keys())}")
+    bp_filter = _KIND_FILTERS[kind_key]
+    try:
+        limit = max(1, int(limit))
+    except (TypeError, ValueError):
+        limit = 20
+
+    actors = list(carla_client.world.get_actors().filter(bp_filter))
+    if not actors:
+        return f"✅ 当前场景没有 {kind_key} 类型的 actor"
+
+    shown = actors[:limit]
+    lines = [f"✅ 共 {len(actors)} 个 {kind_key}（列出前 {len(shown)} 个）："]
+    lines.extend(_format_actor_brief(a, i + 1) for i, a in enumerate(shown))
+    return "\n".join(lines)
+
+
+async def actor_state_impl(actor_id: int) -> str:
+    """查询单个 actor 的实时位置、朝向与速度（只读）。"""
+    actor = _resolve_actor_by_id(actor_id)
+    if actor is None:
+        return f"❌ 找不到 ID={actor_id} 的 actor，请先用 list_actors 确认 ID"
+    # HUTB 2.10 下 world.get_actor(id) 对已销毁 actor 仍可能返回 is_alive=True，
+    # 因此以当前存活 actor 列表中的实际存在性作为存活判据
+    try:
+        live_actor = carla_client.world.get_actors().find(actor.id)
+    except Exception:
+        live_actor = None
+    if live_actor is None:
+        return f"❌ ID={actor_id} 的 actor 已失效（已从场景销毁）"
+    actor = live_actor
+
+    t = actor.get_transform()
+    loc = t.location
+    speed = _actor_speed_kmh(actor)
+    return (f"✅ ID={actor.id} type={actor.type_id} 存活\n"
+            f"位置=({loc.x:.1f}, {loc.y:.1f}, {loc.z:.1f}) "
+            f"朝向={t.rotation.yaw:.0f}° 速度={speed} km/h")
+
+
+def _resolve_live_actor(actor_id):
+    """按 ID 解析仍存活的 actor；找不到或已销毁返回 None。
+
+    存活判据沿用 PR-A 结论：HUTB 2.10 下 get_actor(id) 对已销毁 actor
+    仍可能返回 is_alive=True，因此以存活列表 find 结果为准。
+    """
+    actor = _resolve_actor_by_id(actor_id)
+    if actor is None:
+        return None
+    try:
+        return carla_client.world.get_actors().find(actor.id)
+    except Exception:
+        return None
+
+
+async def teleport_actor_impl(actor_id: int, x: float, y: float, z: float,
+                              yaw: float = None, **kwargs) -> str:
+    """把指定 actor 传送到指定坐标；不传 yaw 时保留原朝向。"""
+    if carla_client.world is None:
+        await carla_client.connect('localhost', 2000)
+    if carla_client.world is None:
+        return "❌ 未连接到CARLA服务器，请先使用'连接CARLA服务器'命令进行连接"
+
+    live_actor = _resolve_live_actor(actor_id)
+    if live_actor is None:
+        return f"❌ ID={actor_id} 的 actor 不存在或已失效，请先用 list_actors 确认 ID"
+
+    try:
+        x, y, z = float(x), float(y), float(z)
+    except (TypeError, ValueError):
+        return "❌ 坐标参数 x/y/z 必须是数值"
+
+    rotation = live_actor.get_transform().rotation
+    if yaw is not None:
+        try:
+            rotation = carla.Rotation(yaw=float(yaw))
+        except (TypeError, ValueError):
+            return "❌ 朝向参数 yaw 必须是数值（角度）"
+
+    try:
+        live_actor.set_transform(carla.Transform(carla.Location(x, y, z), rotation))
+    except Exception as e:
+        return f"❌ 传送失败: {e}"
+    return (f"✅ ID={live_actor.id} 已传送到 ({x:.1f}, {y:.1f}, {z:.1f}) "
+            f"朝向={rotation.yaw:.0f}°")
+
+
+async def set_vehicle_speed_impl(actor_id: int, speed_kmh: float, **kwargs) -> str:
+    """按当前朝向为指定载具设定目标速度（km/h）；speed_kmh=0 表示停车。"""
+    if carla_client.world is None:
+        await carla_client.connect('localhost', 2000)
+    if carla_client.world is None:
+        return "❌ 未连接到CARLA服务器，请先使用'连接CARLA服务器'命令进行连接"
+
+    live_actor = _resolve_live_actor(actor_id)
+    if live_actor is None:
+        return f"❌ ID={actor_id} 的 actor 不存在或已失效，请先用 list_actors 确认 ID"
+    if 'vehicle' not in live_actor.type_id:
+        return f"❌ ID={actor_id} 不是车辆（type={live_actor.type_id}），无法设置行驶速度"
+
+    try:
+        speed_kmh = float(speed_kmh)
+    except (TypeError, ValueError):
+        return "❌ 速度参数必须是数值（km/h）"
+    if speed_kmh < 0:
+        return "❌ 速度不能为负数"
+
+    velocity = speed_kmh / 3.6  # km/h → m/s
+    forward = live_actor.get_transform().rotation.get_forward_vector()
+    try:
+        live_actor.set_target_velocity(
+            carla.Vector3D(forward.x * velocity, forward.y * velocity, 0.0))
+    except Exception as e:
+        return f"❌ 设置速度失败: {e}"
+    return f"✅ ID={live_actor.id} 目标速度={speed_kmh:.1f} km/h（沿当前朝向）"
+
+
+async def destroy_actor_impl(actor_id: int, **kwargs) -> str:
+    """删除指定的单个 actor（区别于 cleanup_scene 的全场清场）。"""
+    if carla_client.world is None:
+        await carla_client.connect('localhost', 2000)
+    if carla_client.world is None:
+        return "❌ 未连接到CARLA服务器，请先使用'连接CARLA服务器'命令进行连接"
+
+    live_actor = _resolve_live_actor(actor_id)
+    if live_actor is None:
+        return f"❌ ID={actor_id} 的 actor 不存在或已失效，请先用 list_actors 确认 ID"
+
+    type_id = live_actor.type_id
+    try:
+        live_actor.destroy()
+    except Exception as e:
+        return f"❌ 删除失败: {e}"
+    # 同步从客户端内部 actor 列表剔除，避免后续清场重复销毁
+    carla_client.actors = [a for a in carla_client.actors
+                           if getattr(a, 'id', None) != actor_id]
+    return f"✅ ID={actor_id}（{type_id}）已删除"
+
+
 async def spawn_vehicle_impl(query: str, count: int = 1, **kwargs) -> str:
     if carla_client.world is None:
         await carla_client.connect('localhost', 2000)
@@ -5455,6 +5660,37 @@ async def setup_pedestrian_movement(enable: bool = True, radius: float = 0.0) ->
 async def switch_view(view_mode: str = "third_person", target_actor_id: int = None) -> str:
     """（实际功能：切换视角）"""
     return await switch_view_impl(view_mode, target_actor_id)
+
+
+@mcp.tool()
+async def list_actors(kind: str = "vehicle", limit: int = 20) -> str:
+    """枚举场景中的载具。kind 支持 vehicle(车辆)/walker(行人)/prop(道具)，limit 限制返回条数"""
+    return await list_actors_impl(kind, limit=limit)
+
+
+@mcp.tool()
+async def actor_state(actor_id: int) -> str:
+    """查询指定 actor 的实时状态：位置、朝向、速度；actor_id 由 list_actors 返回"""
+    return await actor_state_impl(actor_id)
+
+
+@mcp.tool()
+async def teleport_actor(actor_id: int, x: float, y: float, z: float,
+                        yaw: float = None) -> str:
+    """把指定 actor 传送到坐标 (x, y, z)；yaw 可选，不传则保留原朝向"""
+    return await teleport_actor_impl(actor_id, x, y, z, yaw=yaw)
+
+
+@mcp.tool()
+async def set_vehicle_speed(actor_id: int, speed_kmh: float) -> str:
+    """把指定车辆按当前朝向设定目标速度（km/h），speed_kmh=0 停车"""
+    return await set_vehicle_speed_impl(actor_id, speed_kmh)
+
+
+@mcp.tool()
+async def destroy_actor(actor_id: int) -> str:
+    """删除指定的单个 actor（与全场清场 cleanup_scene 不同，只删这一个）"""
+    return await destroy_actor_impl(actor_id)
 
 
 @mcp.tool()
@@ -8686,6 +8922,28 @@ class FastMCPGitHubAssistant:
                 }
             }
         ] 
+        self.tools.extend([
+            {"type": "function", "function": {
+                "name": "export_vehicle_bbox_frame",
+                "description": "离线导出同帧原始RGB PNG、带框预览PNG和车辆JSON标注",
+                "parameters": {"type": "object", "properties": {
+                    "out_dir": {"type": "string"}, "fixture_path": {"type": "string"},
+                    "frame_id": {"type": "integer"}, "max_distance": {"type": "number"}},
+                    "required": ["out_dir", "fixture_path", "frame_id"]}}},
+            {"type": "function", "function": {
+                "name": "package_vehicle_annotations",
+                "description": "打包原始训练图片、JSON标注和manifest为ZIP",
+                "parameters": {"type": "object", "properties": {
+                    "out_dir": {"type": "string"}, "zip_path": {"type": "string"}},
+                    "required": ["out_dir", "zip_path"]}}},
+            {"type": "function", "function": {
+                "name": "capture_live_vehicle_bbox_frame",
+                "description": "连接当前CARLA世界采集真实runtime单帧并返回训练ZIP位置，不切地图",
+                "parameters": {"type": "object", "properties": {
+                    "out_dir": {"type": "string"},
+                    "mode": {"type": "string", "enum": ["acceptance"]}},
+                    "required": ["out_dir"]}}}
+        ])
 
         self.tools.extend(vln.CHAT_TOOLS)
 
@@ -8789,6 +9047,23 @@ class FastMCPGitHubAssistant:
         app_logger.info(f"📝 参数: {arguments}")
 
         try:
+            if function_name == "export_vehicle_bbox_frame":
+                validate_work_paths(arguments["out_dir"], arguments["fixture_path"])
+                result = export_fixture_frame(
+                    arguments["out_dir"], arguments["fixture_path"],
+                    frame_id=int(arguments["frame_id"]),
+                    max_distance=arguments.get("max_distance"))
+                return {"success": True, "data": result}
+
+            elif function_name == "package_vehicle_annotations":
+                validate_work_paths(arguments["out_dir"], arguments["zip_path"])
+                result = package_annotations(arguments["out_dir"], arguments["zip_path"])
+                return {"success": True, "data": result}
+
+            elif function_name == "capture_live_vehicle_bbox_frame":
+                result = await asyncio.to_thread(capture_live_vehicle_bbox_frame, **arguments)
+                return {"success": True, "data": result}
+
             # 调用实际的工具实现函数（避免FastMCP装饰器问题）
             if function_name in vln.TOOLS:
                 return {"success": True, "data": await vln.invoke(function_name, arguments)}
@@ -10001,7 +10276,10 @@ class FastMCPGitHubAssistant:
                            "fly_drone_to", "capture_drone_image", "reset_drone",
                            "cruise_drone", "stop_cruise", "get_cruise_status",
                            "switch_sim_mode"}
-        if tool != "connect_carla" and tool not in _air_only_tools and tool not in vln.TOOLS:
+        # Export tools either work offline or manage their own CARLA connection.
+        export_tools = {"export_vehicle_bbox_frame", "package_vehicle_annotations",
+                        "capture_live_vehicle_bbox_frame"}
+        if tool != "connect_carla" and tool not in _air_only_tools and tool not in export_tools and tool not in vln.TOOLS:
             healthy = False
             if carla_client.world is not None and getattr(carla_client, "client", None) is not None:
                 try:
@@ -10028,6 +10306,8 @@ class FastMCPGitHubAssistant:
                 return True, json.dumps(data, ensure_ascii=False)
             if isinstance(data, str):
                 return not data.startswith("❌"), data
+            if isinstance(data, dict):
+                return True, f"<pre>{html.escape(json.dumps(data, ensure_ascii=False, indent=2))}</pre>"
             return True, ("✅ 操作成功" if data else "❌ 操作失败")
         return False, result.get("error", "执行失败")
 

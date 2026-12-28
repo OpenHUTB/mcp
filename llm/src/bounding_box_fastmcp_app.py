@@ -26,6 +26,7 @@ def create_app():
     @app.tool()
     def export_vehicle_bbox_frame(out_dir: str, fixture_path: str, frame_id: int,
                                   max_distance: Optional[float] = None) -> str:
+        validate_work_paths(out_dir, fixture_path)
         return json.dumps(export_fixture_frame(out_dir, fixture_path, frame_id=frame_id,
                                                max_distance=max_distance), ensure_ascii=False)
 

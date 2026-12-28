@@ -1,4 +1,5 @@
 import json
+import math
 import os
 import tempfile
 import unittest
@@ -61,6 +62,49 @@ def image(frame=7): return FrameImage(frame, 100, 80, np.zeros((80, 100, 4), dty
 
 
 class BoundingBoxExportTests(unittest.TestCase):
+    def test_near_plane_intersections_expand_the_visible_box(self):
+        actor = Actor(1, 0.5, 0.13)
+        actor.bounding_box = BB(0, 0, 0, 0.6, 0.03, 0.02)
+        box = project_vehicle_boxes([actor], Camera(), image(), frame_id=7)["objects"][0]
+        self.assertEqual(box["bbox_2d"], [55, 30, 99, 50])
+
+    def test_camera_inside_box_does_not_generate_full_image_annotation(self):
+        actor = Actor(1, 0)
+        actor.bounding_box = BB(0, 0, 0, 1, 2, 2)
+        box = project_vehicle_boxes([actor], Camera(), image(), frame_id=7)["objects"][0]
+        self.assertNotEqual(box["status"], "ok")
+        self.assertNotIn("bbox_2d", box)
+
+    def test_projected_silhouette_misses_corner_even_when_its_aabb_overlaps(self):
+        actor = Actor(1, 1)
+        actor.bounding_box.get_world_vertices = lambda _: [
+            V(1 + x, 1.1 + t + s, 1.0 - t + s)
+            for x in (-0.02, 0.02) for t in (-0.21, 0.21) for s in (-0.025, 0.025)
+        ]
+        box = project_vehicle_boxes([actor], Camera(), image(), frame_id=7)["objects"][0]
+        self.assertEqual(box["status"], "outside_image")
+
+    def test_projection_with_camera_yaw_pitch_and_translation(self):
+        # Camera yaw +90°, pitch -30°. The box center is 10 m straight ahead.
+        camera_transform = T(2, -3, 6)
+        c = math.sqrt(3) / 2
+        camera_to_world = np.array([[0, -1, 0], [c, 0, 0.5], [-0.5, 0, c]])
+        origin = np.array([2, -3, 6])
+        inverse = np.eye(4)
+        inverse[:3, :3] = camera_to_world.T
+        inverse[:3, 3] = -camera_to_world.T @ origin
+        camera_transform._inverse = inverse.tolist()
+        camera = Camera()
+        camera.get_transform = lambda: camera_transform
+        actor = Actor(1, 10)
+        actor.bounding_box.get_world_vertices = lambda _: [
+            V(*(origin + camera_to_world @ (10 + x, y, z)))
+            for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)
+        ]
+        box = project_vehicle_boxes([actor], camera, image(), frame_id=7)["objects"][0]
+        self.assertEqual(box["bbox_2d"], [44, 34, 56, 46])
+        np.testing.assert_allclose(box["center_camera"], [50, 40, 10])
+
     def test_projection_clips_and_skips_edge_cases(self):
         result = project_vehicle_boxes([Actor(1, 10, 0), Actor(2, -10), Actor(3, 10, 200), Actor(4, 10, frame=6), Actor(5, 10, type_id="walker.pedestrian.0001")], Camera(), image(), frame_id=7)
         by_id = {o["actor_id"]: o for o in result["objects"]}
@@ -132,7 +176,7 @@ class BoundingBoxExportTests(unittest.TestCase):
             bad_image.frame = 8
             with self.assertRaises(ValueError): export_live_snapshot(World(), Sensor(), bad_image, d)
 
-    def test_live_snapshot_rejects_empty_vehicles_and_missing_camera_snapshot(self):
+    def test_live_snapshot_empty_vehicles_and_missing_camera_snapshot(self):
         class SnapshotItem:
             def __init__(self, ident): self.id = ident
             def get_transform(self): return T(10)
@@ -147,10 +191,45 @@ class BoundingBoxExportTests(unittest.TestCase):
             def get_snapshot(self): return self.snap
             def get_actors(self): return self.vehicles
         with tempfile.TemporaryDirectory() as d:
-            with self.assertRaisesRegex(ValueError, "no vehicles"):
-                export_live_snapshot(World([500], []), Sensor(), CarlaImage(), d)
+            result = export_live_snapshot(World([500], []), Sensor(), CarlaImage(), d)
+            with open(result["json"], encoding="utf-8") as f:
+                self.assertEqual(json.load(f)["objects"], [])
             with self.assertRaisesRegex(ValueError, "camera snapshot missing"):
                 export_live_snapshot(World([1], [Actor(1, 10)]), Sensor(), CarlaImage(), d)
+
+    def test_live_snapshot_keeps_valid_vehicles_when_actor_set_changes(self):
+        class Snapshot:
+            frame = 7
+
+            def __iter__(self):
+                class Entry:
+                    def __init__(self, ident): self.id = ident
+                    def get_transform(self): return T(10)
+                return iter([Entry(i) for i in (500, 1, 2, 3)])
+
+        class InvalidVehicle(Actor):
+            @property
+            def bounding_box(self):
+                raise RuntimeError("actor destroyed during read")
+
+            @bounding_box.setter
+            def bounding_box(self, value):
+                pass
+
+        class Actors(list):
+            def filter(self, _pattern): return self
+
+        class World:
+            def get_actors(self):
+                return Actors([Actor(1, -90), InvalidVehicle(2, 10), Actor(4, 10)])
+
+        with tempfile.TemporaryDirectory() as d:
+            result = export_live_snapshot(World(), Sensor(), CarlaImage(), d, snapshot=Snapshot())
+        self.assertEqual([(obj["actor_id"], obj["status"]) for obj in result["objects"]], [(1, "ok")])
+        self.assertEqual(
+            {row["actor_id"]: row["reason"] for row in result["skipped_actors"]},
+            {2: "actor_unavailable", 3: "actor_unavailable", 4: "not_in_snapshot"},
+        )
 
     def test_explicit_fixture_and_mock_mcp_call(self):
         with tempfile.TemporaryDirectory() as d:

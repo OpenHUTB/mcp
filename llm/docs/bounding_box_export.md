@@ -13,15 +13,15 @@
 - 只导出 `vehicle.*` actor；非车辆被忽略。
 - 三个文件使用同一个 `frame_id`；JSON 同时记录 `raw_file` 和 `preview_file`。
 - 图像帧与请求帧不一致时立即拒绝；actor 帧不一致时保留对象记录并标记 `stale_actor_frame`。
-- 完全位于相机后方、完全在图像外的对象分别标记 `behind_camera` / `outside_image`；部分越界框裁剪到图像边界。
-- 空场景仍导出合法 PNG 与 `objects: []` JSON。
+- 投影先在相机空间以 0.1 m 近裁剪面截取包围盒，再把投影轮廓与图像矩形求交。相机后方和画面外的对象分别标记为 `behind_camera` 和 `outside_image`。跨越近裁剪面且覆盖整幅图的框记为 `near_plane_full_view`，避免将它作为训练框。中心位于相机平面或后方时，`center_camera` 保留深度，像素坐标为 `null`。
+- 空场景仍导出合法 PNG 与 `objects: []` JSON，同样可打包。实机 `acceptance` 工具会另外检查本次临时目标车是否有有效框。
 - `package_annotations` 打包原始 RGB PNG + JSON，不把 preview 放入训练数据 ZIP，并附带 `manifest.json`；manifest 明确列出 `synthetic_sources`。
 - ZIP 不再兼容扫描旧的 `.png + .json` 配对，避免旧带框 PNG 被误当训练图；只有明确的 `.rgb.png + .json` 配对可进入新协议 ZIP。
 - `export_live_frame` 保留兼容入口；推荐真实联调使用 `export_live_snapshot`。
 
 ## 真实 CARLA 同帧设计
 
-`export_live_snapshot(world, camera, image, out_dir)` 先取得 `world.get_snapshot()`，要求 `snapshot.frame == image.frame`，再从同一 `WorldSnapshot` 中读取每个 `ActorSnapshot.id` 和 `get_transform()`。因此不会把 `camera.listen()` 收到的图像与稍后调用 `actor.get_transform()` 得到的状态混合。相机快照必须存在；相机位姿和 FOV 只来自同帧 `Image.transform` / `Image.fov`，不会回退到 Sensor 或当前 camera 状态。后续 RenderOffScreen 实机验收应在同步模式下以 `world.tick()` 返回帧号、相机队列帧号和 snapshot 帧号三者相等为准。
+`export_live_snapshot(world, camera, image, out_dir, snapshot=...)` 要求 `snapshot.frame == image.frame`，并用快照确定 actor ID 和车辆位姿。当前 actor 列表仅用于查询车型和包围盒。采集后新增的车辆记为 `not_in_snapshot`，找不到或读不到快照 actor 元数据时记为 `actor_unavailable`，两者记录在 JSON 的 `skipped_actors`。车辆包围盒数据在投影时不可用则在对应对象上标记 `actor_unavailable`，其余对象继续导出。相机快照必须存在，位姿和 FOV 取自同帧 `Image.transform` 和 `Image.fov`。
 
 仅有 RGB 图像时，模块保留重叠车辆的投影框，不伪造遮挡结论；深度/实例分割接入后可在 JSON 增加遮挡状态。当前测试覆盖重叠对象保留、越界裁剪、后方对象、错帧和空场景。
 
@@ -56,6 +56,8 @@ python -m unittest discover -s tests -p 'test_fastmcp_bounding_box_integration.p
 
 离线工具的 fixture 和 ZIP 路径须位于调用指定的 `out_dir` 内。实机工具使用服务器固定的 `llm/work/` 根目录，`out_dir` 可传相对此根目录的路径或根内绝对路径，且必须指向新建子目录。失败后可改用新的子目录重试。
 
+网页 `POST /tool` 将字典结果显示为格式化 JSON，包含导出 JSON、ZIP 和 preview 的服务器本地路径。原有字符串结果和错误消息保持原格式。
+
 ## 验证命令与结果
 
 在 `llm` 目录运行：
@@ -67,7 +69,8 @@ python -m unittest discover -s tests -v
 
 验收环境：Python 3.10、FastMCP 4.1.8、MCP 2.3.0、HUTB 2.10.1、NumPy 1.26.4、OpenCV 4.11.0.86、scenariogeneration 0.16.7。
 
-- 项目 `llm/tests` 共 13 项通过，0 跳过，包含本地 FastMCP HTTP 集成测试。旧版场景离线回归：从仓库根目录执行 `python -X utf8 llm/tools/run_regression.py`，19 个模板及三组附加解析/一致性检查全部通过（退出码 0）；未执行 `--carla` 全场景实机回归。补齐依赖后再次复跑 13 项新增测试，全部通过。
+- PR #160 复审回归在 2026-12-28 执行。`llm/tests` 共 21 项通过，0 跳过，含 FastMCP HTTP 路径验证和网页处理器测试。旧版场景离线回归调用 `tools.run_regression.offline_checks`，使用临时输出目录，19 个模板及 3 组附加检查通过。
+- 本轮 MCP 实机验收于 2026-12-28 12:00:05 至 12:00:06（UTC+08:00）连接已运行的 Town10HD。第 `7498169` 帧返回 `runtime_source=true`、1 个有效车辆框 `[539, 308, 742, 514]`，耗时 0.971 s。PNG 块 CRC、ZIP CRC 和条目逐字节校验通过，RGB 和 JSON 的 CRC32 分别为 `ED30E5DB`、`77BB98AF`。确认同帧号、world 设置恢复及临时 actor 清理完成。空场景、车辆变化和近裁剪边界由离线用例覆盖。
 - 先前 CLI 实机验收使用 Town10HD 第 `5199` 帧，有效车辆框 1 个，RGB、JSON 与 ZIP 通过 CRC 和逐字节校验。
 - MCP 实机验收于 2026-12-27 13:03:49.821 至 13:03:50.833（UTC+08:00）连接已运行的 Town10HD。FastMCP Client 从本地 HTTP 服务发现并调用工具，耗时 1.012 s，返回 `runtime_source=true`、`frame_id=82670`、`valid_vehicle_boxes=1`，目标框为 `[539, 307, 742, 513]`。
 - 输出位于 `llm/work/mcp_live_acceptance/`。该帧的 `frame_00082670.rgb.png` 和 `frame_00082670.json` 与 `training_annotations.zip` 内对应条目逐字节一致，CRC32 分别为 `449DC2FD`、`3716DB9C`。两张 PNG 的块 CRC 和 ZIP 全部条目的 CRC 均通过，ZIP 含 manifest，JSON 中的相机帧和 world snapshot 帧均为 `82670`。
@@ -118,4 +121,4 @@ python llm/tools/accept_live_bbox_export.py --out-dir llm/work/live_bbox_accepta
 
 脚本不调用 `load_world`，使用当前默认地图；固定同步步长 `0.05s`，验证 `world.tick()`、`WorldSnapshot.frame` 和 camera `Image.frame` 相等，要求 runtime 来源、至少一个有效车辆框，并校验原始 RGB PNG、预览 PNG、JSON、训练 ZIP。运行失败也会执行 settings 恢复与本次 actor 清理。
 
-采集流程负责恢复 world 设置并销毁本次创建的 actor。MCP 验收结束后可关闭本次启动的 MCP 服务，归档本地输出。 `llm/work/` 下的实机数据由 Git 忽略。
+采集流程负责恢复 world 设置并销毁本次创建的 actor。MCP 验收结束后可关闭本次启动的 MCP 服务，归档本地输出。Git 忽略 `llm/work/` 下的采集产物。PR 中已有的 `/hutb/` 和 `/hutb_downloader.exe` 规则保护仓库根目录的本地实机安装资产，防止在验收后被误加入提交。两条规则仅用于本地资产管理，标注功能本身不依赖它们。

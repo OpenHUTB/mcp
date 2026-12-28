@@ -12,6 +12,7 @@ import math
 import os
 import zipfile
 from dataclasses import dataclass
+from itertools import combinations
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Optional, Sequence
 
@@ -25,9 +26,7 @@ except ImportError:  # optional until PNG encoding/preview is requested
     cv2 = None
 
 
-EDGES = ((0, 1), (1, 2), (2, 3), (3, 0),
-         (4, 5), (5, 6), (6, 7), (7, 4),
-         (0, 4), (1, 5), (2, 6), (3, 7))
+NEAR_CLIP_METERS = 0.1
 
 
 def _require_image_dependencies() -> None:
@@ -110,18 +109,54 @@ def _projection_matrix(width: int, height: int, fov: float) -> np.ndarray:
                      [0.0, 0.0, 1.0]], dtype=float)
 
 
-def _project(point: np.ndarray, world_to_camera: np.ndarray,
-             intrinsics: np.ndarray) -> tuple[float, float, float]:
-    _require_image_dependencies()
+def _camera_coordinates(points: np.ndarray, world_to_camera: np.ndarray) -> np.ndarray:
     # CARLA camera coordinates are x-forward, y-right, z-up.  The official
     # example converts the UE4 vector order to this projection convention.
-    p = world_to_camera @ np.array([point[0], point[1], point[2], 1.0])
-    camera = np.array([p[1], -p[2], p[0]], dtype=float)
-    depth = float(camera[2])
-    if abs(depth) < 1e-9:
-        return (float("nan"), float("nan"), depth)
-    uv = intrinsics @ camera
-    return (float(uv[0] / depth), float(uv[1] / depth), depth)
+    ue = points @ world_to_camera[:3, :3].T + world_to_camera[:3, 3]
+    return ue[..., [1, 2, 0]] * [1, -1, 1]
+
+
+def _pixel_coordinates(points: np.ndarray, intrinsics: np.ndarray) -> np.ndarray:
+    return (points @ intrinsics.T)[..., :2] / points[..., 2, None]
+
+
+def _clip_box_projection(vertices: np.ndarray, intrinsics: np.ndarray,
+                         width: int, height: int) -> dict:
+    front = vertices[:, 2] >= NEAR_CLIP_METERS
+    if not front.any():
+        status = "behind_camera" if vertices[:, 2].max() <= 0 else "inside_near_plane"
+        return {"status": status}
+
+    points = list(vertices[front])
+    # All pairs include every box edge regardless of the vertex order from
+    # CARLA or fixtures. Diagonal intersections lie inside the convex hull.
+    for i, j in combinations(range(len(vertices)), 2):
+        if front[i] != front[j]:
+            a, b = vertices[i], vertices[j]
+            t = (NEAR_CLIP_METERS - a[2]) / (b[2] - a[2])
+            intersection = a + t * (b - a)
+            intersection[2] = NEAR_CLIP_METERS
+            points.append(intersection)
+
+    pixels = _pixel_coordinates(np.asarray(points), intrinsics)
+    hull = cv2.convexHull(pixels.astype(np.float32))
+    viewport = np.array([[0, 0], [width - 1, 0], [width - 1, height - 1],
+                         [0, height - 1]], dtype=np.float32)
+    if len(hull) < 3:
+        return {"status": "not_projectable"}
+    area, clipped = cv2.intersectConvexConvex(hull, viewport)
+    if area <= 0 or clipped is None:
+        return {"status": "outside_image"}
+    # A box intersecting the near plane and covering the entire image
+    # cannot supply a meaningful target box (e.g. the camera is inside it).
+    if not front.all() and math.isclose(area, (width - 1) * (height - 1), rel_tol=1e-6):
+        return {"status": "near_plane_full_view"}
+    clipped = np.clip(clipped.reshape(-1, 2), [0, 0], [width - 1, height - 1])
+    bounds = np.rint(np.r_[clipped.min(axis=0), clipped.max(axis=0)]).astype(int).tolist()
+    if bounds[0] >= bounds[2] or bounds[1] >= bounds[3]:
+        return {"status": "not_projectable"}
+    raw = np.r_[pixels.min(axis=0), pixels.max(axis=0)]
+    return {"bbox_2d": bounds, "bbox_2d_raw": np.round(raw, 3).tolist()}
 
 
 def _actor_frame(actor: Any) -> Optional[int]:
@@ -159,8 +194,16 @@ def project_vehicle_boxes(actors: Iterable[Any], camera: Any, image: FrameImage,
             item["status"] = "stale_actor_frame"
             objects.append(item)
             continue
-        transform = actor.get_transform()
-        verts = [_xyz(v) for v in actor.bounding_box.get_world_vertices(transform)]
+        try:
+            box = actor.bounding_box
+            verts = np.asarray([_xyz(v) for v in box.get_world_vertices(actor.get_transform())])
+            dimensions = 2 * _xyz(box.extent)
+            if verts.shape != (8, 3) or not np.isfinite(verts).all() or not np.isfinite(dimensions).all():
+                raise ValueError("invalid bounding box")
+        except (AttributeError, RuntimeError, TypeError, ValueError):
+            item["status"] = "actor_unavailable"
+            objects.append(item)
+            continue
         # Average world vertices so a rotated actor's local bbox offset is
         # handled correctly (the official example only needs the unrotated case).
         center = np.mean(verts, axis=0)
@@ -169,30 +212,16 @@ def project_vehicle_boxes(actors: Iterable[Any], camera: Any, image: FrameImage,
             item["status"] = "out_of_range"
             objects.append(item)
             continue
-        projected = [_project(v, world_to_camera, intrinsics) for v in verts]
-        if not any(p[2] > 0 for p in projected):
-            item["status"] = "behind_camera"
-            objects.append(item)
-            continue
-        visible = [(x, y) for x, y, depth in projected if depth > 0 and math.isfinite(x) and math.isfinite(y)]
-        if not visible:
-            item["status"] = "not_projectable"
-            objects.append(item)
-            continue
-        xmin, ymin = min(p[0] for p in visible), min(p[1] for p in visible)
-        xmax, ymax = max(p[0] for p in visible), max(p[1] for p in visible)
-        raw = [xmin, ymin, xmax, ymax]
-        clipped = [max(0.0, xmin), max(0.0, ymin), min(float(width - 1), xmax), min(float(height - 1), ymax)]
-        if clipped[0] > clipped[2] or clipped[1] > clipped[3]:
-            item["status"] = "outside_image"
-            objects.append(item)
-            continue
-        ext = actor.bounding_box.extent
-        item.update({"bbox_2d": [int(round(v)) for v in clipped],
-                     "bbox_2d_raw": [round(v, 3) for v in raw],
-                     "center_camera": [round(float(v), 6) for v in _project(center, world_to_camera, intrinsics)],
-                     "dimensions": [round(float(ext.x * 2), 6), round(float(ext.y * 2), 6), round(float(ext.z * 2), 6)],
-                     "distance": round(distance, 6)})
+        item.update(_clip_box_projection(_camera_coordinates(verts, world_to_camera),
+                                         intrinsics, width, height))
+        if item["status"] == "ok":
+            optical_center = _camera_coordinates(center, world_to_camera)
+            depth = float(optical_center[2])
+            uv = (_pixel_coordinates(optical_center, intrinsics).round(6).tolist()
+                  if depth > 0 else [None, None])
+            item.update({"center_camera": [*uv, round(depth, 6)],
+                         "dimensions": dimensions.round(6).tolist(),
+                         "distance": round(distance, 6)})
         objects.append(item)
     return {"schema_version": 1, "protocol": "vehicle-3d-bbox-export-v1",
             "frame_id": int(frame_id),
@@ -219,12 +248,13 @@ def export_frame(out_dir: str, actors: Iterable[Any], camera: Any, image: FrameI
                         cv2.FONT_HERSHEY_SIMPLEX, 0.45, (255, 255, 0, 255), 1, cv2.LINE_AA)
     raw_path = stem + ".rgb.png"
     preview_path = stem + ".preview.png"
+    json_path = stem + ".json"
+    validate_work_paths(out_dir, raw_path, preview_path, json_path)
     with open(raw_path, "wb") as handle:
         raw_rgb = np.asarray(image.rgba)[..., :3]
         handle.write(FrameImage(image.frame_id, image.width, image.height, raw_rgb).png_bytes())
     with open(preview_path, "wb") as handle:
         handle.write(FrameImage(image.frame_id, image.width, image.height, annotated).png_bytes())
-    json_path = stem + ".json"
     payload["source"] = {"kind": "runtime", "synthetic": False}
     with open(json_path, "w", encoding="utf-8") as handle:
         json.dump(payload, handle, ensure_ascii=False, indent=2)
@@ -245,6 +275,8 @@ def package_annotations(out_dir: str, zip_path: str) -> str:
         if name.endswith(".rgb.png") and os.path.isfile(os.path.join(out_dir, name)):
             json_name = name[:-8] + ".json"
             if os.path.isfile(os.path.join(out_dir, json_name)):
+                validate_work_paths(out_dir, os.path.join(out_dir, name),
+                                    os.path.join(out_dir, json_name))
                 pairs.extend([name, json_name])
     if not pairs:
         raise ValueError("no raw RGB PNG/JSON annotation pairs found")
@@ -292,17 +324,12 @@ def export_live_snapshot(world: Any, camera: Any, image: FrameImage, out_dir: st
         image = FrameImage.from_carla_image(image)
     if image.fov is None or image.transform is None:
         raise ValueError("live camera image must provide frame, fov and transform")
-    snapshot = snapshot or world.get_snapshot()
+    if snapshot is None:
+        snapshot = world.get_snapshot()
     snapshot_frame = int(snapshot.frame)
     if int(image.frame_id) != snapshot_frame:
         raise ValueError("camera image frame does not match world snapshot")
     actor_snapshots = {int(s.id): s for s in snapshot}
-    live_actors = world.get_actors().filter("vehicle.*")
-    if not live_actors:
-        raise ValueError("world snapshot has no vehicles to export")
-    missing = [int(actor.id) for actor in live_actors if int(actor.id) not in actor_snapshots]
-    if missing:
-        raise ValueError("vehicle snapshot missing ids: %s" % missing)
     camera_id = int(camera.id)
     if camera_id not in actor_snapshots:
         raise ValueError("camera snapshot missing id: %s" % camera_id)
@@ -319,7 +346,24 @@ def export_live_snapshot(world: Any, camera: Any, image: FrameImage, out_dir: st
         def get_transform(self):
             return self._transform
 
-    actors = [ActorAtSnapshot(a, actor_snapshots[a.id]) for a in live_actors if int(a.id) in actor_snapshots]
+    # The snapshot defines membership and transforms. Live handles supply
+    # metadata only and may disappear while a GPU image is in flight.
+    catalog = {int(actor.id): actor for actor in world.get_actors()}
+    actors = []
+    skipped = []
+    for actor_id, actor_snapshot in actor_snapshots.items():
+        if actor_id == camera_id:
+            continue
+        try:
+            actor = catalog[actor_id]
+            if _vehicle(actor):
+                actors.append(ActorAtSnapshot(actor, actor_snapshot))
+        except (KeyError, AttributeError, RuntimeError, TypeError, ValueError):
+            skipped.append({"actor_id": actor_id, "reason": "actor_unavailable"})
+    for actor_id in catalog.keys() - actor_snapshots.keys():
+        actor = catalog[actor_id]
+        if _vehicle(actor):
+            skipped.append({"actor_id": actor_id, "reason": "not_in_snapshot"})
     # Never read camera.fov or camera.get_transform(): CARLA Sensor does not
     # expose fov, and the Image is the authoritative same-frame camera record.
     camera_view = type("SnapshotCamera", (), {
@@ -331,6 +375,7 @@ def export_live_snapshot(world: Any, camera: Any, image: FrameImage, out_dir: st
     payload["synchronization"] = {"world_snapshot": snapshot_frame,
                                   "camera_image": int(image.frame_id),
                                   "actor_transforms": "world_snapshot"}
+    payload["skipped_actors"] = sorted(skipped, key=lambda item: item["actor_id"])
     with open(payload["json"], "w", encoding="utf-8") as handle:
         json.dump(payload, handle, ensure_ascii=False, indent=2)
     return payload

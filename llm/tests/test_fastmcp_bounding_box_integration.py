@@ -61,6 +61,22 @@ class FastMCPBoundingBoxIntegration(unittest.IsolatedAsyncioTestCase):
                                       rejected.content[0].text)
                     exported = await client.call_tool("export_vehicle_bbox_frame", {"out_dir": d, "fixture_path": fixture, "frame_id": 7})
                     self.assertFalse(getattr(exported, "is_error", False))
+                    outside = Path(d) / "other-output"
+                    rejected = await client.call_tool(
+                        "export_vehicle_bbox_frame",
+                        {"out_dir": str(outside), "fixture_path": fixture,
+                         "frame_id": 7}, raise_on_error=False,
+                    )
+                    self.assertTrue(rejected.is_error, "fixture outside the output directory was read")
+                    self.assertIn("指定工作目录", rejected.content[0].text)
+                    self.assertFalse(outside.exists())
+                    rejected = await client.call_tool(
+                        "package_vehicle_annotations",
+                        {"out_dir": d, "zip_path": str(Path(d) / ".." / Path(d).name) + ".zip"},
+                        raise_on_error=False,
+                    )
+                    self.assertTrue(rejected.is_error)
+                    self.assertIn("指定工作目录", rejected.content[0].text)
                     zipped = await client.call_tool("package_vehicle_annotations", {"out_dir": d, "zip_path": os.path.join(d, "download.zip")})
                     self.assertFalse(getattr(zipped, "is_error", False))
                     with zipfile.ZipFile(os.path.join(d, "download.zip")) as archive:

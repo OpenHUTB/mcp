@@ -10,6 +10,7 @@ import sys
 import json
 import re
 import asyncio
+import html
 from pathlib import Path
 from fastapi import FastAPI, Form
 from fastapi.responses import HTMLResponse
@@ -10092,7 +10093,10 @@ class FastMCPGitHubAssistant:
                            "fly_drone_to", "capture_drone_image", "reset_drone",
                            "cruise_drone", "stop_cruise", "get_cruise_status",
                            "switch_sim_mode"}
-        if tool != "connect_carla" and tool not in _air_only_tools:
+        # Export tools either work offline or manage their own CARLA connection.
+        export_tools = {"export_vehicle_bbox_frame", "package_vehicle_annotations",
+                        "capture_live_vehicle_bbox_frame"}
+        if tool != "connect_carla" and tool not in _air_only_tools and tool not in export_tools:
             healthy = False
             if carla_client.world is not None and getattr(carla_client, "client", None) is not None:
                 try:
@@ -10117,6 +10121,8 @@ class FastMCPGitHubAssistant:
             data = result.get("data")
             if isinstance(data, str):
                 return True, data
+            if isinstance(data, dict):
+                return True, f"<pre>{html.escape(json.dumps(data, ensure_ascii=False, indent=2))}</pre>"
             return True, ("✅ 操作成功" if data else "❌ 操作失败")
         return False, result.get("error", "执行失败")
 

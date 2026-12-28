@@ -8,10 +8,12 @@
 
 **场景署名**　Town10HD 场景资产由 CARLA 团队提供，采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)（[资产目录中的许可声明](licenses/CARLA-assets.txt)）。MASPV 对场景俯视图做了裁切、局部放大和排版，叠加地名、门牌与定位标注。单独转引图片时请一并保留[署名说明](THIRD_PARTY_NOTICES.md#town10hd-场景与地图署名)。
 
-| 随仓库提供的文件 | 用途 |
+地点目录随仓库提供。网页按需下载 [MCP-VLN town10hd-v1](https://github.com/MASPV/MCP-VLN/tree/e116377a278456ac409348ad097891adcf0cbc37/map_data) 的两张原图，合计约 25.5 MB。单次预览遇到网络中断会自动重试至多两次，服务端支持时从已收到的部分继续。每张图校验大小和 SHA-256 后才写入 `vln/map_data/cache/`。缓存损坏会在下次服务端读取时重新下载。无网络时，在其他电脑下载下表两张 PNG，保留原文件名，复制到运行 MCP 的电脑的 `vln/map_data/`。已有原图通过校验后会直接使用，不会被覆盖。
+
+| 文件 | 用途 |
 | --- | --- |
-| [地名详图](map_data/Town10HD_澄湾城区地名详图.png) | 全景定位及广场、街道、栈桥等区域的局部标注 |
-| [建筑门牌图](map_data/Town10HD_澄湾城区建筑门牌图.png) | 通过楼栋编号查找建筑。例如 B07 对应 `T10-B07` |
+| [地名详图](https://raw.githubusercontent.com/MASPV/MCP-VLN/e116377a278456ac409348ad097891adcf0cbc37/map_data/Town10HD_澄湾城区地名详图.png) | 全景定位及广场、街道、栈桥等区域的局部标注 |
+| [建筑门牌图](https://raw.githubusercontent.com/MASPV/MCP-VLN/e116377a278456ac409348ad097891adcf0cbc37/map_data/Town10HD_澄湾城区建筑门牌图.png) | 通过楼栋编号查找建筑。例如 B07 对应 `T10-B07` |
 | [地点目录](map_data/Town10HD.json) | 66 条建筑门牌和 30 条其他地点记录，供地图检索和导航使用 |
 
 - `position.image_px` 的原点在 4096 × 4096 标定底图的左上角。两张展示图经过排版，不能直接用该字段在展示图上取点。原始底图未随仓库提供，导航直接读取地点目录。

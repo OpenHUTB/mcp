@@ -7,9 +7,9 @@ from typing import Any, Literal
 from mcp.server.mcpserver import MCPServer
 
 if __package__:
-    from .task_api import Tasks
+    from .task_api import SHUTDOWN_TIMEOUT, Tasks
 else:
-    from task_api import Tasks
+    from task_api import SHUTDOWN_TIMEOUT, Tasks
 
 
 tasks = Tasks()
@@ -24,7 +24,7 @@ async def lifespan(_server):
             active = tasks.active
         if active is not None:
             tasks.cancel(active[0])
-            deadline = asyncio.get_running_loop().time() + 15
+            deadline = asyncio.get_running_loop().time() + SHUTDOWN_TIMEOUT
             while active[1].poll() is None and asyncio.get_running_loop().time() < deadline:
                 await asyncio.sleep(0.1)
 

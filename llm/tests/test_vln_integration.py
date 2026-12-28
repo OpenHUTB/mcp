@@ -1,5 +1,7 @@
 """Integration tests run with the MCP web interpreter, without a simulator."""
 import asyncio
+from hashlib import sha256
+from io import BytesIO
 import json
 import os
 from pathlib import Path
@@ -30,11 +32,23 @@ class IntegrationTests(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(bridge.camera_profile_available())
             catalog = json.loads(Path(bridge.places().path).read_text(encoding="utf8"))
             self.assertIn("T10-P11", {item["id"] for item in catalog["places"]})
-            for kind in ("places", "buildings"):
-                image = Path(bridge.map_image(kind).path)
-                self.assertEqual(image.parent, bridge.VLN / "map_data")
-                with image.open("rb") as stream:
-                    self.assertEqual(stream.read(8), b"\x89PNG\r\n\x1a\n")
+            with patch.object(bridge.vln_maps, "resolve", side_effect=TimeoutError):
+                with self.assertRaises(bridge.HTTPException) as failure:
+                    bridge.map_image("places")
+                self.assertEqual(failure.exception.status_code, 503)
+                self.assertTrue(Path(bridge.places().path).is_file())
+            png = b"\x89PNG\r\n\x1a\n"
+            folder = Path(temp) / "map_data"
+            for kind, (name, _, _) in bridge.vln_maps.IMAGES.items():
+                entry = (name, len(png), sha256(png).hexdigest())
+                with (patch.object(bridge, "VLN", Path(temp)),
+                      patch.dict(bridge.vln_maps.IMAGES, {kind: entry}),
+                      patch.object(bridge.vln_maps, "urlopen", return_value=BytesIO(png)) as fetch):
+                    image = Path(bridge.map_image(kind).path)
+                    self.assertEqual(image, folder / "cache" / name)
+                    self.assertEqual(image.read_bytes(), png)
+                    self.assertEqual(bridge.map_image(kind).path, image)
+                    fetch.assert_called_once()
 
     @unittest.skipUnless(app.vln.enabled, "VLN disabled")
     def test_map_install_offers_upgrade_even_with_cached_weights(self):

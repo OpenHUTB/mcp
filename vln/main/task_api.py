@@ -2,10 +2,12 @@
 
 import json
 import math
+import os
 from pathlib import Path
 import subprocess
 import sys
-from threading import Lock
+from threading import Lock, Thread
+from time import monotonic, time
 
 if __package__:
     from . import runlog
@@ -33,6 +35,31 @@ def shared_id():
     return None
 
 
+# Allow the worker's 35 s watchdog to brake or report its own timeout first.
+CANCEL_TIMEOUT = 40
+POLL_INTERVAL = 0.5
+SHUTDOWN_TIMEOUT = CANCEL_TIMEOUT + 5
+
+
+def worker_command(command, env):
+    """Keep the Popen handle on the actual interpreter, including Windows venvs."""
+    exe = Path(command[0])
+    if os.name == "nt" and exe.parent.name.lower() == "scripts":
+        cfg = exe.parent.parent / "pyvenv.cfg"
+        if cfg.is_file():
+            # CPython's Windows redirector normally spawns a second python.exe.
+            # Use its venv selection mechanism directly so killing the launcher
+            # cannot leave an orphan holding the flight lock.
+            home = next((v.strip() for k, sep, v in
+                         (line.partition("=") for line in cfg.read_text(encoding="utf8").splitlines())
+                         if sep and k.strip().lower() == "home"), None)
+            if not home or not (Path(home) / "python.exe").is_file():
+                raise OSError("导航环境缺少基础解释器，请修复 VLN 环境。")
+            env = dict(os.environ if env is None else env, __PYVENV_LAUNCHER__=str(exe.resolve()))
+            command = [str(Path(home) / "python.exe"), *command[1:]]
+    return command, env
+
+
 class Tasks:
     def __init__(self, python=sys.executable, env=None):
         self.python = str(python)
@@ -45,6 +72,37 @@ class Tasks:
             if self.active is not None and self.active[1].poll() is None:
                 return self.active[0]
         return None
+
+    def _supervise(self, task_id, worker, directory):
+        # Only the parent holding this exact Popen may force an exit. Never
+        # reopen a PID from a file. Other MCP services only signal cancellation.
+        deadline = None
+        forced = False
+        while worker.poll() is None:
+            if deadline is None and (directory / "cancel.request").is_file():
+                deadline = monotonic() + CANCEL_TIMEOUT
+            if deadline is not None and monotonic() >= deadline:
+                with self.lock:
+                    if not self.active or self.active[0] != task_id or self.active[1] is not worker:
+                        return
+                    if worker.poll() is None:
+                        try:
+                            worker.kill()
+                            forced = True
+                        except OSError:
+                            # Keep supervising until the OS confirms exit.
+                            pass
+            try:
+                worker.wait(timeout=POLL_INTERVAL)
+            except subprocess.TimeoutExpired:
+                continue
+        result = directory / "result.json"
+        if not result.exists():
+            report = {"status": "worker_exited", "exit_code": worker.returncode}
+            if forced:
+                report.update(status="cancel_timeout", hover_stable=False,
+                              message="取消超时，父进程已终止导航进程。悬停未确认，请检查仿真器。")
+            save_json(result, report)
 
     def check(self, mode, device="auto", use_map=True):
         """Check with the same interpreter, working directory and env as the task."""
@@ -138,9 +196,10 @@ class Tasks:
             if standoff_m is not None:
                 command.extend(("--standoff", str(standoff_m)))
             try:
+                command, worker_env = worker_command(command, self.env)
                 with (directory / "worker.log").open("wb") as log:
                     worker = subprocess.Popen(
-                        command, cwd=ROOT.parent, env=self.env, stdin=subprocess.DEVNULL,
+                        command, cwd=ROOT.parent, env=worker_env, stdin=subprocess.DEVNULL,
                         stdout=log, stderr=subprocess.STDOUT,
                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                     )
@@ -149,6 +208,14 @@ class Tasks:
                 raise
             with self.lock:
                 self.active = run_id, worker
+            try:
+                Thread(target=self._supervise, args=(run_id, worker, directory),
+                       name=f"vln-{run_id}", daemon=True).start()
+            except RuntimeError:
+                # Still holding dispatch_lock: this worker cannot yet take off.
+                worker.kill()
+                worker.wait()
+                raise
             try:
                 record = runlog.worker_record(run_id, worker.pid)
                 save_json(runlog.CONTROL_DIR / "pending.json", record)
@@ -174,7 +241,7 @@ class Tasks:
                         "message": "任务结果损坏，无法确认是否到达。请检查 result.json 和 worker.log。"}
             return {"task_id": task_id, "phase": "finished", "status": result["status"],
                     "message": result.get("message"), "result_file": str(result_file),
-                    "exit_code": result.get("exit_code"),
+                    "exit_code": result.get("exit_code"), "hover_stable": result.get("hover_stable"),
                     "navigation_mode": result.get("mode"),
                     "map_lookup": result.get("map_lookup"),
                     "final_standoff_m": result.get("final_standoff_m"),
@@ -192,8 +259,16 @@ class Tasks:
         if not isinstance(status.get("phase"), str) or status["phase"] in ("", "finished", "unknown"):
             status = {"phase": "recovering", "message": "任务仍在运行，等待更新进度，可请求取消。"}
         age = runlog.heartbeat_age(path)
+        # Imports or a stalled startup may prevent even the first heartbeat.
+        if age is None:
+            try:
+                stale = time() - status_file.stat().st_mtime > 10
+            except OSError:
+                stale = True
+        else:
+            stale = age > 10
         return {**status, "task_id": task_id, "cancel_requested": (path / "cancel.request").exists(),
-                "heartbeat_age_s": age, "heartbeat_stale": age is not None and age > 10,
+                "heartbeat_age_s": age, "heartbeat_stale": stale,
                 "air_lost": (path / "air_lost").exists()}
 
     def cancel(self, task_id):

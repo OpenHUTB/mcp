@@ -20,7 +20,7 @@ def main():
                             "opencv-python-headless", "opencv-contrib-python-headless"}
     if providers - {"opencv-contrib-python"}:
         print("Warning: this environment has other OpenCV providers:", ", ".join(sorted(providers)),
-              "\nUse a clean project .venv for HUTB. See docs/vln.", file=sys.stderr)
+              "\nUse a clean project .venv for the MCP web service. See README.md.", file=sys.stderr)
     probe = [sys.executable, "-c", PROBE]
     if subprocess.run(probe, stderr=subprocess.DEVNULL).returncode == 0:
         return

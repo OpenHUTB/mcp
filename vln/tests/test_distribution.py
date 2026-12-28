@@ -22,6 +22,7 @@ class DistributionTests(unittest.TestCase):
 
     def test_manual_lock_blocks_submission_and_releases(self):
         with (patch("subprocess.Popen", return_value=Mock(pid=os.getpid())) as launch,
+              patch.object(task_api.Tasks, "_supervise", lambda *args: None),
               patch.object(task_api.Tasks, "check", return_value={"ready": True})):
             with task_api.dispatch_lock(), self.assertRaises(task_api.ControlBusy):
                 task_api.Tasks().start("文化中心", navigation_mode="map_only")

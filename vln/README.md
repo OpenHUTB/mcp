@@ -27,7 +27,7 @@ py -3.10 install.py
 py -3.10 install.py --check
 ```
 
-新建地图环境无需视觉库。运行 `py -3.10 install.py --profile cpu`（默认）或 `--profile gpu` 可升级。用 `--check` 离线检查上次安装的类型，`--repair` 补装缺失依赖和修复模型，`--source-dir` 指定离线权重来源。旧参数 `--skip-models` 仅跳过模型，保留视觉依赖。已有环境可用 `py -3.10 install.py --check --venv "已有环境目录"` 检查包导入、地图文件和模型校验值。检查不会启动仿真器。若使用外部客户端，在当前 PowerShell 的 `PYTHONPATH` 中加入同时包含 `carla` 和 `airsim` 的目录。MCP 网页启动的工作进程可单独设置 `VLN_PYTHONPATH`。
+新建地图环境无需视觉库。运行 `py -3.10 install.py --profile cpu`（默认）或 `--profile gpu` 可升级。用 `--check` 离线检查上次安装的类型，`--repair` 补装缺失依赖和修复模型，`--source-dir` 指定离线权重来源。旧参数 `--skip-models` 仅跳过模型，保留视觉依赖。已有环境可用 `py -3.10 install.py --check --venv "已有环境目录"` 检查包导入、地点目录和模型校验值。检查不会启动仿真器。若使用外部客户端，在当前 PowerShell 的 `PYTHONPATH` 中加入同时包含 `carla` 和 `airsim` 的目录。MCP 网页启动的工作进程可单独设置 `VLN_PYTHONPATH`。
 
 用 `VLN_CARLA_PORT` 指定非默认 CARLA 端口。同一系统用户下，新版 CLI、VLN 工作进程和启用了内置导航的 MCP 共享本机 SimpleFlight 的控制锁，跨项目目录生效。任务状态、取消请求和日志仍按项目目录保存。同一目录的服务重启后可通过任务 ID 查询或取消仍在运行的任务。进度损坏时显示恢复中，进程已退出且无结果时返回 `worker_exited`，结果损坏时返回 `invalid_result`。这些状态都不表示成功到达。起飞阶段取消会先完成垂直起飞，再刹停并确认悬停。若返回 `insufficient_clearance`，请检查起飞路径和机体下方净空，必要时重置无人机。
 
@@ -44,7 +44,7 @@ MCP 提交任务前会自动执行对应模式的检查。服务使用工作进�
 
 ### 地图和模型
 
-[地名详图](map_data/Town10HD_澄湾城区地名详图.png) 和 [建筑门牌图](map_data/Town10HD_澄湾城区建筑门牌图.png) 与 [地点目录](map_data/Town10HD.json) 直接随仓库提供。地图坐标、模型来源和第三方使用条款入口见[资源说明](RESOURCES.md)。
+[地点目录](map_data/Town10HD.json) 随仓库提供。两张地图在网页首次预览时下载并缓存，飞行和离线检查不需要预览图。地图坐标、模型来源和第三方使用条款入口见[资源说明](RESOURCES.md)。
 
 脚本从 [Ultralytics v8.4.0](https://github.com/ultralytics/assets/releases/tag/v8.4.0) 获取 `yoloe-26s-seg.pt` 和 `mobileclip2_b.ts`，从 [Town10HD v1](https://github.com/MASPV/MCP-VLN/releases/tag/town10hd-v1) 获取可选的 14 类专项权重。总计约 290 MB，默认存入 `Models`。支持 `VLN_MODELS_DIR` 或 `--dir`。已有文件校验通过后跳过，校验失败时保留原文件，显式加 `--repair` 才会在新文件校验成功后替换。
 

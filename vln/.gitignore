@@ -17,3 +17,6 @@ main/runs/
 Ultralytics/
 TestPhoto/
 .installing.json*
+/map_data/cache/
+/map_data/Town10HD_澄湾城区地名详图.png
+/map_data/Town10HD_澄湾城区建筑门牌图.png

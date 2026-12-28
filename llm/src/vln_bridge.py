@@ -10,13 +10,13 @@ import os
 from pathlib import Path
 import socket
 import sys
-from threading import Event, Lock, Thread
+from threading import Event, Lock
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from pydantic import TypeAdapter
-from . import qwen_credentials, sim_process, vln_setup
+from . import qwen_credentials, sim_process, vln_maps, vln_setup
 
 ROOT = Path(__file__).resolve().parents[2]
 VLN = ROOT / "vln"
@@ -127,7 +127,7 @@ if enabled and (VLN / "main/task_api.py").is_file():
     try:
         from vln.main.runlog import installing
         from vln.main.readiness import camera_profile
-        from vln.main.task_api import (Tasks, run_path, save_json, shared_id,
+        from vln.main.task_api import (Tasks, run_path, SHUTDOWN_TIMEOUT, shared_id,
                                        dispatch_lock, ControlBusy)
         CARLA_PORT = navigation_port()
         env = os.environ.copy()
@@ -161,13 +161,6 @@ def nonempty(path):
 def camera_profile_available():
     """Only select the AIR startup profile here. Live readiness requires a probe."""
     return bool(tasks and nonempty(PYTHON) and camera_profile(CAMERA))
-
-
-def reap(task_id, worker):
-    code = worker.wait()
-    result = run_path(task_id) / "result.json"
-    if not result.exists():
-        save_json(result, {"status": "worker_exited", "exit_code": code})
 
 
 class _ControlLease:
@@ -261,7 +254,7 @@ async def lifespan(_):
         current = tasks.current_id() if tasks else None
         if current:
             tasks.cancel(current)
-            for _ in range(150):
+            for _ in range(SHUTDOWN_TIMEOUT * 10):
                 if not tasks.current_id():
                     break
                 await asyncio.sleep(0.1)
@@ -314,16 +307,10 @@ async def start_vln_task(instruction: str, navigation_mode: Literal["open", "map
         return {"accepted": False, "active_task_id": current, "reason": "vehicle_busy"}
     cancelled = Event()
 
-    def submit():
-        data = tasks.start(instruction, target_profile, cloud_budget, device, map_prior,
-                           auto_map_prior, navigation_mode, standoff_m, cancelled=cancelled)
-        if data["accepted"]:
-            task_id, worker = tasks.active
-            Thread(target=reap, args=(task_id, worker), daemon=True).start()
-        return data
-
     try:
-        return await asyncio.to_thread(submit)
+        return await asyncio.to_thread(tasks.start, instruction, target_profile, cloud_budget,
+                                       device, map_prior, auto_map_prior, navigation_mode,
+                                       standoff_m, cancelled=cancelled)
     except asyncio.CancelledError:
         cancelled.set()
         raise
@@ -385,20 +372,16 @@ def drone_chat():
     return FileResponse(CHAT_SCRIPT, media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
 
-MAP_IMAGES = {"places": "Town10HD_澄湾城区地名详图.png",
-              "buildings": "Town10HD_澄湾城区建筑门牌图.png"}
-
-
 @router.get("/vln/maps/{kind}.png")
 def map_image(kind: str):
-    if not tasks or kind not in MAP_IMAGES:
+    if not tasks or kind not in vln_maps.IMAGES:
         raise HTTPException(404, "未知地图。")
-    # Model files and map illustrations may live in the original VLN checkout.
-    for directory in (VLN / "map_data", MODELS.parent / "map_data"):
-        file = directory / MAP_IMAGES[kind]
-        if file.is_file():
-            return FileResponse(file, media_type="image/png", headers={"Cache-Control": "private, max-age=3600"})
-    raise HTTPException(404, f"请将 {MAP_IMAGES[kind]} 放到 vln/map_data。")
+    try:
+        file = vln_maps.resolve(kind, VLN / "map_data", MODELS.parent / "map_data")
+    except OSError as exc:
+        name = vln_maps.IMAGES[kind][0]
+        raise HTTPException(503, f"地图暂不可用，请重试或将原图 {name} 放入 vln/map_data。") from exc
+    return FileResponse(file, media_type="image/png", headers={"Cache-Control": "private, max-age=3600"})
 
 
 @router.post("/vln/qwen-key")

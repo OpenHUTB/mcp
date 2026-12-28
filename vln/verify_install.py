@@ -10,15 +10,12 @@ def main(profile):
     sys.path.insert(0, str(ROOT / "main"))
     import carla, airsim, cv2, numpy, openai, open_mission
     from mcp.server.mcpserver import MCPServer
-    from PIL import Image
     from readiness import camera_profile, catalog
     if not hasattr(cv2, "ximgproc"):
         raise SystemExit("OpenCV contrib missing")
     if not camera_profile(ROOT / "settings-vln-camera.json"):
         raise SystemExit("Invalid settings-vln-camera.json")
-    for name in ("建筑门牌图", "地名详图"):
-        with Image.open(ROOT / f"map_data/Town10HD_澄湾城区{name}.png") as image:
-            image.verify()
+    # Preview PNGs are optional Web assets. Navigation only reads the catalog.
     print(catalog(), "OpenCV", cv2.__version__)
     if profile == "map":
         return

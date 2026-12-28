@@ -37,7 +37,7 @@
         messages.append(msg);
         return msg;
     }
-    function picture(url, title, errorHint = '请检查 map_data 目录。') {
+    function picture(url, title, errorHint = '请联网后重新点击「地图预览」，或将原图放入 vln/map_data。仍可搜索地点。') {
         const link = element('a', title);
         link.href = url;
         link.target = '_blank';
@@ -78,16 +78,22 @@
         return [place.id, place.id.replace(/^T10-/, ''), place.name, place.address, ...place.aliases];
     }
     async function preview() {
-        const reply = say('Town10HD · 澄湾城区 · 共 2 张地图，点击图片查看原图。');
+        const reply = say('Town10HD · 澄湾城区 · 点击图片查看原图。首次预览会下载两张地图（共约 25.5 MB），缓存后可离线查看。');
         const jump = element('div', '', 'quick-btns');
         const lookup = element('div');
         const grid = element('div', '', 'nav-maps');
         for (const [kind, title, ratio] of [['places','地名详图','4096 / 3520'], ['buildings','建筑门牌图','3840 / 3900']]) {
             const link = picture('/vln/maps/'+kind+'.png', title);
             // Reserve space so the second image loading cannot move the first one.
-            link.querySelector('img').style.aspectRatio = 'auto '+ratio;
-            grid.append(link);
-            jump.append(button('定位到'+title, () => link.scrollIntoView({block:'start'})));
+            const img = link.querySelector('img');
+            img.style.aspectRatio = 'auto '+ratio;
+            const loading = element('span', ' · 正在加载，等待时可以搜索地点');
+            link.insertBefore(loading, img);
+            img.onload = () => loading.remove();
+            const slot = element('div');
+            slot.append(link);
+            grid.append(slot);
+            jump.append(button('定位到'+title, () => slot.scrollIntoView({block:'start'})));
         }
         reply.append(jump, lookup, grid);
         requestAnimationFrame(() => {

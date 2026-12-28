@@ -139,9 +139,10 @@ class NavigationTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(bridge, "VLN", self.root), patch.object(bridge, "MODELS", self.root / "Models"):
             folder = self.root / "map_data"
             folder.mkdir()
-            for kind, name in bridge.MAP_IMAGES.items():
-                (folder / name).touch()
-                self.assertEqual(bridge.map_image(kind).path, folder / name)
+            for kind, (name, _, _) in bridge.vln_maps.IMAGES.items():
+                with patch.object(bridge.vln_maps, "resolve", return_value=folder / name) as fetch:
+                    self.assertEqual(bridge.map_image(kind).path, folder / name)
+                    fetch.assert_called_once_with(kind, folder, folder)
             with self.assertRaises(bridge.HTTPException):
                 bridge.map_image("../.env")
 
@@ -172,6 +173,7 @@ class NavigationTests(unittest.IsolatedAsyncioTestCase):
         from unittest.mock import MagicMock
         for mode in ("map_only","open"):
             with (patch("subprocess.Popen", return_value=MagicMock(pid=-1)) as launch,
+                  patch.object(bridge.Tasks, "_supervise", lambda *args: None),
                   patch.object(bridge.Tasks, "check", return_value={"ready": True})):
                 bridge.Tasks().start("文澜喷泉", navigation_mode=mode)
                 args = launch.call_args.args[0]

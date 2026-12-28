@@ -16,6 +16,7 @@
 
 from __future__ import annotations
 
+import math
 import random
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -90,7 +91,9 @@ PRESETS: Dict[str, Dict[str, Any]] = {
     "clear": {
         "label": "晴天", "category": "clear", "severity": 1,
         "desc": "晴朗正午，能见度最好，作为对照基线",
-        "params": {},
+        # 与旧版 main_ai.py 快捷天气预设保持一致，避免更新后默认观感漂移。
+        "params": {"cloudiness": 0.0, "wind_intensity": 10.0,
+                   "sun_altitude_angle": 75.0},
     },
     "cloudy": {
         "label": "多云", "category": "cloud", "severity": 1,
@@ -115,10 +118,10 @@ PRESETS: Dict[str, Dict[str, Any]] = {
     "rain": {
         "label": "中雨", "category": "rain", "severity": 2,
         "desc": "持续降雨，路面反光、雨刷级别可见",
-        "params": {"cloudiness": 100.0, "precipitation": 60.0,
+        "params": {"cloudiness": 100.0, "precipitation": 80.0,
                    "precipitation_deposits": 50.0, "wind_intensity": 30.0,
-                   "sun_altitude_angle": 20.0, "wetness": 60.0,
-                   "fog_density": 10.0, "fog_distance": 120.0},
+                   "sun_altitude_angle": 15.0, "wetness": 60.0,
+                   "fog_density": 10.0, "fog_distance": 100.0},
     },
     "light_fog": {
         "label": "薄雾", "category": "fog", "severity": 1,
@@ -129,18 +132,18 @@ PRESETS: Dict[str, Dict[str, Any]] = {
     },
     "fog": {
         "label": "雾天", "category": "fog", "severity": 2,
-        "desc": "浓雾，能见度约 40 m，车道线开始模糊",
-        "params": {"cloudiness": 70.0, "sun_altitude_angle": 25.0,
-                   "wetness": 20.0, "fog_density": 70.0,
-                   "fog_distance": 40.0, "fog_falloff": 1.5},
+        "desc": "浓雾，雾效距离约 50 m，车道线开始模糊",
+        "params": {"cloudiness": 80.0, "wind_intensity": 5.0,
+                   "sun_altitude_angle": 30.0, "wetness": 20.0,
+                   "fog_density": 90.0, "fog_distance": 50.0},
     },
     "snow": {
         "label": "小雪", "category": "snow", "severity": 2,
-        "desc": "降雪、路面积雪，附着力下降",
-        "params": {"cloudiness": 80.0, "precipitation": 45.0,
-                   "precipitation_deposits": 60.0, "wind_intensity": 25.0,
-                   "sun_altitude_angle": 15.0, "wetness": 25.0,
-                   "fog_density": 15.0, "fog_distance": 150.0},
+        "desc": "降雪与路面积雪外观，路面更湿滑；不直接改变轮胎摩擦",
+        "params": {"cloudiness": 80.0, "precipitation": 60.0,
+                   "precipitation_deposits": 80.0, "wind_intensity": 20.0,
+                   "sun_altitude_angle": 10.0, "wetness": 30.0,
+                   "fog_density": 20.0, "fog_distance": 200.0},
     },
     "strong_wind": {
         "label": "大风", "category": "wind", "severity": 2,
@@ -150,7 +153,7 @@ PRESETS: Dict[str, Dict[str, Any]] = {
     },
     "wet_road": {
         "label": "雨后湿滑路面", "category": "road", "severity": 1,
-        "desc": "雨停但路面全湿，反光明显，用于制动距离测试",
+        "desc": "雨停但路面潮湿、积水和反光明显；仅模拟湿滑视觉，不改变轮胎摩擦",
         "params": {"cloudiness": 60.0, "precipitation": 0.0,
                    "precipitation_deposits": 60.0, "wetness": 90.0,
                    "sun_altitude_angle": 30.0, "fog_density": 5.0,
@@ -231,7 +234,7 @@ PRESETS: Dict[str, Dict[str, Any]] = {
     },
     "icing": {
         "label": "路面结冰", "category": "road", "severity": 3,
-        "desc": "低温冻雨结冰，路面完全失去附着",
+        "desc": "低温高湿、降水沉积与湿滑反光的结冰外观；不自动改变车辆附着系数",
         "params": {"cloudiness": 90.0, "precipitation": 20.0,
                    "precipitation_deposits": 100.0, "wind_intensity": 20.0,
                    "sun_altitude_angle": 5.0, "wetness": 100.0,
@@ -347,7 +350,62 @@ def _apply_overrides(params: Dict[str, float], overrides: Optional[Dict[str, Any
     for k, v in overrides.items():
         key = alias.get(str(k), str(k))
         if key in FIELD_RANGES and v is not None:
-            params[key] = float(v)
+            try:
+                params[key] = float(v)
+            except (TypeError, ValueError) as exc:
+                raise WeatherError(f"天气字段 {key} 必须是数字，收到 {v!r}") from exc
+
+
+#: 强度倍率允许范围
+INTENSITY_MIN = 0.2
+INTENSITY_MAX = 2.0
+
+
+def normalize_intensity(value: Any) -> Tuple[float, float]:
+    """把外部传入的强度转成浮点数并限制到允许范围。
+
+    Returns:
+        ``(effective_value, requested_value)``；非法输入抛 ``WeatherError``。
+    """
+    try:
+        requested = float(value)
+    except (TypeError, ValueError) as exc:
+        raise WeatherError(f"intensity 必须是数字，收到 {value!r}") from exc
+    if not math.isfinite(requested):
+        raise WeatherError(f"intensity 必须是有限数值，收到 {value!r}")
+    effective = max(INTENSITY_MIN, min(INTENSITY_MAX, requested))
+    return effective, requested
+
+
+def clamp_transition(value: Any, maximum: float = 30.0) -> float:
+    """校验并限制天气过渡秒数。"""
+    try:
+        seconds = float(value or 0.0)
+    except (TypeError, ValueError) as exc:
+        raise WeatherError(f"transition 必须是数字，收到 {value!r}") from exc
+    if not math.isfinite(seconds):
+        raise WeatherError(f"transition 必须是有限数值，收到 {value!r}")
+    return max(0.0, min(maximum, seconds))
+
+
+def merge_overrides(params: Dict[str, float],
+                    overrides: Optional[Dict[str, Any]]) -> Dict[str, float]:
+    """在已有参数字典上覆盖显式字段，支持 rain/fog 等短名。"""
+    _apply_overrides(params, overrides)
+    return params
+
+
+def patch_params(current: Dict[str, float],
+                 overrides: Optional[Dict[str, Any]] = None,
+                 intensity: Any = 1.0,
+                 category: str = "custom") -> Dict[str, float]:
+    """在“当前天气参数”上做增量调整，而不是先重置到某个预设。"""
+    params = _clamp_all(dict(current or {}))
+    effective_intensity, _ = normalize_intensity(intensity)
+    if abs(effective_intensity - 1.0) > 1e-6:
+        _apply_intensity(params, category, effective_intensity)
+    merge_overrides(params, overrides)
+    return _clamp_all(params)
 
 
 # ---------------------------------------------------------------------------
@@ -374,18 +432,26 @@ def build(preset: str = "clear", intensity: float = 1.0,
     if not key:
         raise WeatherError(f"未知天气预设: {preset}；可用预设见 list_presets()")
 
+    effective_intensity, _ = normalize_intensity(intensity)
     params = dict(BASE_PARAMS)
     params.update(PRESETS[key]["params"])
-    _apply_intensity(params, PRESETS[key]["category"], intensity)
-    _apply_overrides(params, overrides)
+    _apply_intensity(params, PRESETS[key]["category"], effective_intensity)
+    merge_overrides(params, overrides)
 
-    if jitter and jitter > 0:
+    try:
+        jitter_value = float(jitter or 0.0)
+    except (TypeError, ValueError) as exc:
+        raise WeatherError(f"jitter 必须是数字，收到 {jitter!r}") from exc
+    if not math.isfinite(jitter_value):
+        raise WeatherError(f"jitter 必须是有限数值，收到 {jitter!r}")
+
+    if jitter_value > 0:
         rng = random.Random(seed)
         for field in FIELD_RANGES:
             base = params.get(field, BASE_PARAMS[field])
             if base == 0:
                 continue
-            params[field] = base * (1.0 + rng.uniform(-jitter, jitter))
+            params[field] = base * (1.0 + rng.uniform(-jitter_value, jitter_value))
 
     return key, _clamp_all(params)
 
@@ -469,18 +535,36 @@ def format_catalog(include_non_extreme: bool = True) -> str:
     return "\n".join(rows)
 
 
+def visibility_text(params: Dict[str, float], detailed: bool = False) -> str:
+    """解释 CARLA 雾参数，避免把无雾时的 fog_distance=0 误报成零能见度。
+
+    CARLA 的 fog_distance 更接近“雾开始生效的距离”，并非气象学能见度测量值。
+    """
+    density = float(params.get("fog_density", 0.0) or 0.0)
+    distance = float(params.get("fog_distance", 0.0) or 0.0)
+
+    if density <= 0.0:
+        return "无明显雾，视野不受雾参数限制" if detailed else "良好"
+    if distance > 0.0:
+        if detailed:
+            return (f"雾浓度 {density:.0f}%，雾效起始距离约 {distance:.0f} m"
+                    "（非气象学能见度）")
+        return f"雾效起始约 {distance:.0f} m"
+    if detailed:
+        return f"雾浓度 {density:.0f}%，未配置有效的雾效起始距离"
+    return "有雾"
+
+
 def describe(preset: str, params: Dict[str, float]) -> str:
     """中文一句话摘要，带关键指标。"""
     key = _normalize_name(preset)
     meta = PRESETS.get(key, {})
     label = meta.get("label", preset)
-    vis = params.get("fog_distance", 0.0)
-    vis_text = "很好" if params.get("fog_density", 0) <= 0 or vis >= 300 else f"约 {vis:.0f} m"
     parts = [
         f"云量 {params['cloudiness']:.0f}%",
         f"降水 {params['precipitation']:.0f}%",
         f"风力 {params['wind_intensity']:.0f}%",
-        f"能见度 {vis_text}",
+        f"雾效 {visibility_text(params)}",
         f"路面湿度 {params['wetness']:.0f}%",
     ]
     if params.get("dust_storm", 0) > 0:

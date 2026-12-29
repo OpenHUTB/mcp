@@ -16,7 +16,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from pydantic import TypeAdapter
-from . import qwen_credentials, sim_process, vln_maps, vln_setup
+from . import qwen_credentials, sim_process, vln_maps, vln_setup, vln_manual
 
 ROOT = Path(__file__).resolve().parents[2]
 VLN = ROOT / "vln"
@@ -25,6 +25,7 @@ PYTHON = Path(os.getenv("VLN_PYTHON") or VLN / ".venv" /
               ("Scripts/python.exe" if os.name == "nt" else "bin/python"))
 MODELS = Path(os.getenv("VLN_MODELS_DIR") or VLN / "Models")
 router = APIRouter()
+router.include_router(vln_manual.router)
 tasks = None
 _local_control = Lock()
 _lease = ContextVar("vehicle_lease", default=None)
@@ -274,14 +275,14 @@ def setup_error(visual=False):
     if installing():
         return "正在安装或检查导航组件，请稍后重试。"
     if not nonempty(PYTHON):
-        return ("未找到 VLN 独立 Python 环境。可继续预览地图。"
-                "请在本机点「安装与修复」或双击 MCP 根目录的 install_vln.bat（命令行可用 py -3.10 vln/install.py），或配置 VLN_PYTHON 后重启服务。")
+        return ("还没有安装导航组件，可以先预览地图。"
+                "请在本机点「导航设置」或双击 MCP 根目录的 install_vln.bat（命令行可用 py -3.10 vln/install.py），或配置 VLN_PYTHON 后重启服务。")
     if visual:
         marker = PYTHON.parent.parent / "vln-install.json"
         if marker.is_file():
             try:
                 if json.loads(marker.read_text(encoding="utf-8")).get("profile") == "map":
-                    return "已安装地图直达。请在本机点「安装与修复」或双击 install_vln.bat 选 2 或 3 安装视觉导航。"
+                    return "已安装基础导航。请在本机点「导航设置」或双击 install_vln.bat 选 2 或 3 安装视觉导航。"
             except (OSError, ValueError, AttributeError):
                 pass
         for name in ("yoloe-26s-seg.pt", "mobileclip2_b.ts"):
@@ -365,6 +366,17 @@ def chat_script_url():
     return f"/assets/drone-chat.js?v={version}"
 
 
+@router.get("/assets/vln/{name}")
+def installer_asset(name: Literal["vln_installer.js", "vln_installer.css"]):
+    if name not in ("vln_installer.js", "vln_installer.css"):
+        raise HTTPException(404)
+    asset = ROOT / "llm/static" / name
+    if not asset.is_file():
+        raise HTTPException(404)
+    return FileResponse(asset, media_type="text/css" if asset.suffix == ".css" else "application/javascript",
+                        headers={"Cache-Control": "no-cache"})
+
+
 @router.get("/assets/drone-chat.js")
 def drone_chat():
     if not CHAT_SCRIPT.is_file():
@@ -415,7 +427,7 @@ def setup(request: Request, action: Literal["info", "map", "cpu", "gpu", "check"
     if not tasks or not local_browser(request):
         raise HTTPException(403, "请在运行 MCP 的电脑上通过 127.0.0.1 打开网页。")
     if action == "info":
-        return vln_setup.snapshot()
+        return dict(vln_setup.snapshot(), busy=bool(active()))
     if active():
         raise HTTPException(409, "请在导航结束后安装。")
     try:

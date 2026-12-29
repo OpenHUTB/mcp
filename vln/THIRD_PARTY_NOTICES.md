@@ -7,7 +7,7 @@
 | 使用方式 | 涉及的资源 |
 | --- | --- |
 | 在 MCP 网页预览地图 | 地点目录随仓库提供，[两张地图](RESOURCES.md#地图与坐标)首次预览下载，缓存后可离线使用。无需下载模型。 |
-| 地图直达 | 运行 `py -3.10 install.py --skip-models` 可跳过视觉权重。当前安装器仍安装视觉 Python 包。 |
+| 基础导航 | 在网页选择基础导航，或在命令行运行 `py -3.10 install.py --map-only`。全新安装无需视觉权重或视觉推理包。 |
 | 视觉导航 | 默认安装会从上游下载 YOLOE 和 MobileCLIP2-B，并从本项目 Release 下载专项模型。请先核对下方研究用途限制。 |
 
 以上命令在 MCP 的 `vln/` 目录执行。`download_models.py --no-specialist` 仅跳过专项模型，仍会获取 MobileCLIP2-B。

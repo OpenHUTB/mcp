@@ -1,5 +1,6 @@
 # FastMCP framework
 fastmcp>=2,<5
+markdown-it-py>=3,<5
 
 # GitHub API client
 # PyGithub>=2.3.0

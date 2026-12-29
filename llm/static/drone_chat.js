@@ -7,7 +7,7 @@
     const input = $('messageInput');
     const placeholder = input.placeholder;
     const messages = $('messages');
-    const modeName = () => mode === 'map_only' ? '地图直达' : 'VLN 模式';
+    const modeName = () => mode === 'map_only' ? '基础导航' : '视觉导航';
     let mode = localStorage.getItem('hutb.vln.mode') === 'open' ? 'open' : 'map_only';
     let destination = false, draft = '', places = null, submitting = false, checking = false;
     let task = localStorage.getItem('hutb.vln.task') || '';
@@ -157,8 +157,8 @@
         const direct = mode === 'map_only';
         $('navDirect').setAttribute('aria-pressed',String(direct));
         $('navVisual').setAttribute('aria-pressed',String(!direct));
-        $('navHint').textContent = direct ? '地图直达 · 按地名或编号飞往地图坐标。' :
-            'VLN · 喷泉、篮球场和栈桥支持本地识别。其他描述会发给 Qwen 解析。';
+        $('navHint').textContent = direct ? '基础导航 · 按地名或编号飞往地图坐标。' :
+            '视觉导航 · 喷泉、篮球场和栈桥支持本地识别。其他描述会发给 Qwen 解析。';
         if (destination) updatePrompt();
     }
     function updatePrompt() {
@@ -204,65 +204,15 @@
         $('navGo').disabled = checking || submitting || running;
         $('navCheck').disabled = checking || submitting || running;
     }
-    let setupPanel, setupTimer;
-    async function setupGuide() {
-        if (setupPanel?.isConnected) {
-            setupPanel.focus();
+    function setupGuide() {
+        if (!window.openNavigationSetup) {
+            say('导航设置未加载，请刷新页面或双击项目根目录的 install_vln.bat。');
             return;
         }
-        const msg = setupPanel = element('dialog','','nav-installer');
-        const heading = element('h3','导航组件');
-        heading.id = 'navInstallerHeading';
-        msg.setAttribute('aria-labelledby', heading.id);
-        document.body.append(msg);
-        const info = element('p','正在检测设备…');
-        const actions = element('div','', 'nav-install-actions');
-        const note = element('p','地图版无需视觉模型。视觉版含地图，需 Git 和约 290 MB 权重，依赖另计。MobileCLIP2-B 限非商业科研，请先阅读 vln/THIRD_PARTY_NOTICES.md。');
-        const status = element('div','');
-        status.setAttribute('role','status');
-        const close = button('关闭', () => msg.close());
-        msg.addEventListener('close', () => { clearTimeout(setupTimer); msg.remove(); });
-        msg.append(heading, info, actions, status, note, close);
-        msg.showModal();
-        async function update(action = 'info') {
-            if (!msg.isConnected) return;
-            for (const btn of actions.children) btn.disabled = true;
-            try {
-                const data = await api('/vln/setup?action='+action, {
-                    method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'
-                });
-                if (!msg.isConnected) return;
-                const names = {map:'地图直达',cpu:'CPU 视觉',gpu:'NVIDIA 视觉'};
-                const busy = data.state === 'running';
-                info.textContent = '当前 · '+(names[data.installed] || '未检测到内置安装记录')+
-                    '　推荐 · '+names[data.recommended]+(data.git ? '' : '（未检测到 Git）');
-                status.textContent = data.message || '仅修改项目内的独立环境。安装时请保持服务运行。';
-                status.setAttribute('aria-busy',String(busy));
-                status.className = data.state === 'failed' ? 'nav-check-fail' : (data.state === 'done' ? 'nav-check-ok' : '');
-                actions.replaceChildren();
-                for (const [key,label] of Object.entries({...names,check:'离线检查',repair:'修复'})) {
-                    if (key === data.installed || (key === 'map' && data.installed)) continue;
-                    const btn = button((names[key] ? '安装 ' : '')+label, () => {
-                        if (data.installed && ['cpu','gpu'].includes(data.installed) && names[key] &&
-                            !confirm('将替换现有推理环境中的 PyTorch 版本，确定继续？')) return;
-                        update(key);
-                    });
-                    btn.disabled = busy ||
-                        (['cpu','gpu'].includes(key) && !data.git);
-                    if (key === data.recommended) btn.classList.add('nav-recommended');
-                    actions.append(btn);
-                }
-                if (busy) setupTimer = setTimeout(() => update(), 1200);
-            } catch (e) {
-                info.textContent = '也可双击 install_vln.bat 管理导航组件。';
-                status.textContent = e.message;
-                actions.replaceChildren(button('重新检测', () => update()));
-            }
-        }
-        await update();
-    }
-    function showSetup(state) {
-        $('navSetup').textContent = state.setup || state.visual ? '安装与修复' : '组件管理';
+        window.openNavigationSetup({api, preview, check: selected => {
+            setMode(selected);
+            checkEnvironment();
+        }});
     }
     async function checkEnvironment() {
         if (checking || submitting || running) return;
@@ -275,7 +225,6 @@
         msg.scrollIntoView({block:'nearest'});
         try {
             const state = await api('/vln/state?check=' + selected);
-            showSetup(state);
             msg.replaceChildren(element('strong', title + (state.navigation_ready ? ' · 环境检查通过' : ' · 暂未就绪')));
             for (const check of state.checks) {
                 const row = element('div','', 'nav-check-row');
@@ -285,11 +234,12 @@
             }
             if (!state.checks.length) msg.append(element('div',state.error));
             if (selected === 'open' && !state.qwen_configured) {
-                msg.append(element('div','预设目标无需密钥。自定义指令需要设置 Qwen Key。'));
+                msg.append(element('div','预设目标无需密钥。自定义指令需要配置 AI 服务。'));
             }
             if (!state.camera_profile && state.installed && !state.setup) {
                 msg.append(element('div','导航相机启动配置异常，请检查 settings-vln-camera.json。'));
             }
+            if (state.setup || (selected === 'open' && state.visual)) msg.append(button('导航设置',setupGuide));
             if (!state.navigation_ready) msg.append(button('重新检查',checkEnvironment));
         } catch (err) { msg.textContent = '检查失败，' + err.message; }
         finally {
@@ -313,11 +263,10 @@
         say(modeName()+' · '+text,true);
         try {
             const state = await api('/vln/state');
-            showSetup(state);
             if (state.active) { follow(state.active);return; }
             const error = selectedMode === 'open' ? state.visual : state.setup;
             if (error) {
-                retry(text,selectedMode,error,button('安装与修复',setupGuide));
+                retry(text,selectedMode,error,button('导航设置',setupGuide));
                 return;
             }
             if (!state.carla || !state.air) {
@@ -327,7 +276,7 @@
             const args = navigateArgs(text,selectedMode,await catalog());
             if (selectedMode === 'open' && !args.target_profile) {
                 if (!state.qwen_configured) {
-                    retry(text,selectedMode,'自定义目标需要百炼密钥。',button('设置 Qwen Key',keyDialog));
+                    retry(text,selectedMode,'自定义目标需要百炼密钥。',button('配置 AI 服务',keyDialog));
                     return;
                 }
                 if (!confirm('这个目标需要将文字指令发送到百炼 Qwen 解析。是否继续？')) {
@@ -389,7 +338,6 @@
     async function status(quiet = false) {
         try {
             const state = await api('/vln/state');
-            showSetup(state);
             const active = state.active;
             if (active && (!running || active !== task)) follow(active);
             else if (!quiet) {
@@ -406,13 +354,14 @@
             if (result.requested && running) progress.firstElementChild.textContent = '已请求取消，等待停止…';
         } catch (err) { say(err.message); }
     }
-    const shortcuts = {'地图预览':preview,'环境检查':checkEnvironment,'设置 Qwen Key':keyDialog,
+    const shortcuts = {'导航设置':setupGuide,'设置 Qwen Key':keyDialog,
+        '基础导航':()=>setMode('map_only'),'视觉导航':()=>setMode('open'),'地图预览':preview,'环境检查':checkEnvironment,'配置 AI 服务':keyDialog,
         '地图直达':()=>setMode('map_only'),'VLN 模式':()=>setMode('open'),
         '前往地点':()=>enter(),'导航进度':()=>status(),'取消导航':cancel};
     function handle(text) {
         if (/sk-[a-zA-Z0-9_-]{12,}/.test(text)) {
             input.value = '';
-            say('检测到可能的密钥，已阻止发送。请使用「设置 Qwen Key」。');
+            say('检测到可能的密钥，已阻止发送。请使用「配置 AI 服务」。');
             return true;
         }
         if (destination) {
@@ -423,7 +372,7 @@
         if (Object.hasOwn(shortcuts,text)) {
             input.value = '';
             shortcuts[text]();
-            if (text === '地图直达' || text === 'VLN 模式') {
+            if (['地图直达','VLN 模式','基础导航','视觉导航'].includes(text)) {
                 say('已选择'+modeName()+'，请在下方输入目的地。');
                 enter();
             }

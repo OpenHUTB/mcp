@@ -10763,6 +10763,7 @@ def get_web_interface():
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>HUTB 模拟器智能助手</title>
+        <link rel="stylesheet" href="/assets/vln/vln_installer.css">
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
         <style>
             * { 
@@ -11253,16 +11254,6 @@ def get_web_interface():
             .nav-modes button,.nav-link { font:inherit; font-size:13px; font-weight:600; cursor:pointer; border:0; background:transparent; color:#405985; padding:6px 10px; border-radius:8px; }
             .nav-modes button[aria-pressed=true] { background:white; color:#344ab3; box-shadow:0 1px 4px #21356620; }
             .nav-link { color:#445ab4; background:#eff3ff; }
-            .nav-installer { width:min(480px,92vw); max-height:90vh; overflow:auto; margin:auto; border:0; border-radius:16px; padding:24px; color:#283951; box-shadow:0 20px 65px #0d183540; font-size:14px; line-height:1.65; text-align:left; }
-            .nav-installer::backdrop { background:#16214570; }
-            .nav-installer h3 { font-size:19px; margin-bottom:6px; }
-            .nav-installer p:last-of-type { color:#536580; font-size:13px; margin:14px 0; overflow-wrap:anywhere; }
-            .nav-installer [role=status] { background:#f2f6fc; border-radius:8px; margin-top:14px; padding:10px; overflow-wrap:anywhere; }
-            .nav-installer [aria-busy=true] { border-left:3px solid #445ab4; }
-            .nav-installer > button:last-child { display:block; margin-left:auto; }
-            .nav-install-actions { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0; }
-            .nav-install-actions button:disabled { opacity:0.5; cursor:wait; }
-            .nav-install-actions .nav-recommended { background:#334fbe; color:white; }
             .nav-link:hover { background:#dce8ff; }
             #navHint { font-size:13px; color:#475675; margin:8px 0 0; }
             .nav-reply { text-align:left; overflow-wrap:anywhere; }
@@ -11493,14 +11484,15 @@ def get_web_interface():
             <div class="nav-tools" aria-label="无人机导航" __VLN_VISIBILITY__>
                 <div class="quick-btns">
                     <button class="qbtn qbtn-air" id="navMap">地图预览</button>
-                    <button class="qbtn qbtn-util" id="navSetup">安装与修复</button>
-                    <button class="qbtn qbtn-util" id="navKey">设置 Qwen Key</button>
+                    <button class="qbtn qbtn-util" id="navSetup">导航设置</button>
+                    <button class="qbtn qbtn-util" id="navKey">配置 AI 服务</button>
                     <button class="qbtn qbtn-util" id="navCheck">环境检查</button>
+                    <a class="nav-link" id="navManual" href="/vln/manual" target="_blank" rel="noopener">使用手册</a>
                 </div>
                 <div class="quick-btns" style="margin-top:10px">
                     <div class="nav-modes" role="group" aria-label="导航模式">
-                        <button id="navDirect" aria-pressed="true">地图直达</button>
-                        <button id="navVisual" aria-pressed="false">VLN 模式</button>
+                        <button id="navDirect" aria-pressed="true">基础导航</button>
+                        <button id="navVisual" aria-pressed="false">视觉导航</button>
                     </div>
                     <button class="qbtn" id="navGo">前往地点</button>
                     <button class="qbtn qbtn-util" id="navStatus">导航进度</button>
@@ -11553,7 +11545,7 @@ def get_web_interface():
 
         <dialog id="qwenDialog" aria-labelledby="qwenTitle">
             <form id="qwenForm" autocomplete="off">
-                <h3 id="qwenTitle">设置 Qwen API Key</h3>
+                <h3 id="qwenTitle">配置 AI 服务 · 通义千问</h3>
                 <p id="qwenInfo"></p>
                 <p>仅保存在当前 Windows 用户的加密文件中。自定义 VLN 指令将发给阿里云百炼解析。</p>
                 <input id="qwenInput" type="password" autocomplete="new-password" placeholder="输入百炼 API Key" aria-label="百炼 API Key" required maxlength="256">
@@ -11741,6 +11733,7 @@ function showLoading(show) {
     }
 }
 </script>
+    <script src="/assets/vln/vln_installer.js"></script>
     <script src="__DRONE_CHAT_URL__"></script>
     </body>
     </html>

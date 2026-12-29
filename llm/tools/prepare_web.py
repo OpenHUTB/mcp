@@ -6,7 +6,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 PROBE = (
-    "import carla, airsim, fastapi, uvicorn, aiohttp, fastmcp, loguru, dotenv, "
+    "import carla, airsim, fastapi, uvicorn, aiohttp, fastmcp, loguru, dotenv, markdown_it, "
     "multipart, lxml, scenariogeneration, pandas, cv2; from pydantic import TypeAdapter; "
     "import inspect; assert 'lifespan' in inspect.signature(fastmcp.FastMCP).parameters"
 )

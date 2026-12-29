@@ -1,7 +1,7 @@
 """Local-only installer. Never accept command lines, paths or package sources from HTTP."""
-from functools import lru_cache
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -16,27 +16,40 @@ ACTIONS = {"map": ["--profile", "map"], "cpu": ["--profile", "cpu"],
            "gpu": ["--profile", "gpu"], "repair": ["--repair"], "check": ["--check"]}
 
 
-@lru_cache(maxsize=1)
-def recommend():
+def device_info():
+    """Conservative preflight for the bundled cu128 build. Verify torch after install."""
     try:
-        devices = subprocess.check_output(
-            ["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"],
-            timeout=4, stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        if devices.strip():
-            return "gpu"
+        def smi(*args):
+            return subprocess.check_output(
+                ["nvidia-smi", *args], timeout=4, stderr=subprocess.DEVNULL,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).decode("utf8", "replace")
+        names = smi("--query-gpu=name", "--format=csv,noheader").strip().splitlines()
+        if not names or "NVIDIA" not in names[0].upper():
+            return "", False
+        device = names[0].strip()[:120]
+        text = smi()
+        version = re.search(r"CUDA(?: UMD)? Version:\s*(\d+)\.(\d+)", text)
+        return device, bool(version and tuple(map(int, version.groups())) >= (12, 8))
     except (OSError, subprocess.SubprocessError):
-        pass
-    return "cpu"
+        return "", False
 
 
 def snapshot():
+    folder = VLN / ".venv"
     try:
-        profile = json.loads((VLN / ".venv/vln-install.json").read_text(encoding="utf8")).get("profile")
+        profile = json.loads((folder / "vln-install.json").read_text(encoding="utf8")).get("profile")
     except (OSError, ValueError, AttributeError):
         profile = None
     with _LOCK:
         job = _JOB.copy()
-    return dict(job, installed=profile, recommended=recommend(), git=bool(shutil.which("git")))
+    # Avoid probing the driver on every poll during long installs.
+    device, ready = ("", False) if job["state"] == "running" else device_info()
+    client = list((ROOT / "hutb/PythonAPI/carla/dist").glob("hutb-*-cp310-cp310-win_amd64.whl"))
+    has_env = (folder / "Scripts/python.exe").is_file()
+    return dict(job, installed=profile if has_env and profile in ("map", "cpu", "gpu") else None,
+                recommended="gpu" if ready else "cpu", device=device, git=bool(shutil.which("git")),
+                external=bool(os.getenv("VLN_PYTHON") or os.getenv("VLN_MODELS_DIR")),
+                client=len(client) == 1)
 
 
 def _progress(line):
@@ -58,7 +71,7 @@ def _progress(line):
 
 def _run(action):
     state = "failed"
-    message = "未完成，请查看 logs/vln-setup.log，检查网络、Python、HUTB 客户端及磁盘空间。"
+    message = "安装程序未通过检查。可查看 logs/vln-setup.log 定位原因。"
     try:
         log_path = ROOT / "logs/vln-setup.log"
         log_path.parent.mkdir(exist_ok=True)
@@ -78,7 +91,17 @@ def _run(action):
                 if progress:
                     with _LOCK:
                         _JOB["message"] = progress
-                if line.startswith("VLN 未通过："):
+                        if progress.startswith("准备软件包"):
+                            _JOB["stage"] = 1
+                        elif progress.startswith("正在验证"):
+                            _JOB["stage"] = 2
+                        elif progress.startswith(("获取 ", "校验完成")):
+                            _JOB["stage"] = 3
+                if "CUDA 不可用" in line or "当前 PyTorch 不是 CUDA" in line:
+                    message = "显卡加速验证失败，请检查 NVIDIA 驱动或改用电脑处理器。"
+                elif "No space left on device" in line or "WinError 112" in line:
+                    message = "磁盘空间不足，请释放空间后重试。"
+                elif line.startswith("VLN 未通过："):
                     message = line.strip()[:250]
             if proc.wait() == 0:
                 state, message = "done", "环境校验通过。切换到无人机模式后可检查相机并开始导航。"
@@ -101,6 +124,6 @@ def start(action):
     with _LOCK:
         if _JOB["state"] == "running":
             raise ValueError("已有安装任务正在运行。")
-        _JOB.update(state="running", action=action, message="正在准备独立环境…")
+        _JOB.update(state="running", action=action, message="正在准备独立环境…", stage=0)
         Thread(target=_run, args=(action,), daemon=True).start()
     return snapshot()

@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+type: software
+license: Apache-2.0
+title: "MCP-VLN: Town10HD 无人机视觉语言导航"
+message: "如在研究中使用本软件，请引用本仓库并注明所用的 Git 提交。使用第三方模型和场景时，请另行注明来源。"
+authors:
+  - name: "MASPV"
+    website: "https://github.com/MASPV"
+repository-code: "https://github.com/MASPV/MCP-VLN"
+keywords:
+  - vision-language navigation
+  - UAV
+  - Town10HD
+  - Model Context Protocol

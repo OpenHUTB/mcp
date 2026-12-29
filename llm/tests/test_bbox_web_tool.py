@@ -24,6 +24,8 @@ def load_tool_handler():
                       and all(alias.name in {"asyncio", "html", "json", "os"} for alias in node.names)]
     namespace = {
         "Form": lambda value: value,
+        "vln": SimpleNamespace(TOOLS={}),
+        "app_logger": SimpleNamespace(error=lambda *args: None),
         "carla_client": SimpleNamespace(world=None, connect=AsyncMock(return_value=False)),
         "air_client": SimpleNamespace(last_image=None),
         "os": os,
@@ -60,3 +62,7 @@ class BBoxWebToolTests(unittest.IsolatedAsyncioTestCase):
         result = await self.call_tool("export_vehicle_bbox_frame", {"success": False, "error": "路径错误"})
         self.assertEqual(result["message"], "路径错误")
         self.assertFalse(result["success"])
+
+
+if __name__ == "__main__":
+    unittest.main()

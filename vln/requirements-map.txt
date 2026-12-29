@@ -1,0 +1,8 @@
+-r requirements-mcp.txt
+numpy==1.26.4
+opencv-contrib-python==4.11.0.86
+msgpack-rpc-python==0.4.1
+msgpack-python==0.5.6
+tornado==4.5.3
+openai>=2,<4
+Pillow>=10

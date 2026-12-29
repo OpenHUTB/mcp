@@ -1,0 +1,111 @@
+#vln-installer {
+    --accent:#4054c7; --ink:#182849; --muted:#52617c; --line:#dce3ef;
+    width:min(748px,95vw); max-width:none; max-height:94vh; max-height:94dvh;
+    margin:auto; padding:0; border:0; border-radius:22px; color:var(--ink);
+    font:15px/1.62 "Segoe UI","Microsoft YaHei",sans-serif; text-align:left;
+    background:#fff; box-shadow:0 20px 80px #101e4f4d; overflow:hidden;
+}
+#vln-installer[open] {display:flex; flex-direction:column}
+#vln-installer::backdrop {background:#101d426b; backdrop-filter:blur(3px)}
+#vln-installer [hidden] {display:none!important}
+#vln-installer :is(button,select,input,summary) {font:inherit; cursor:pointer}
+#vln-installer :focus-visible {outline:3px solid #6c87ee; outline-offset:3px}
+#vln-installer :is(header,footer,.vi-row,.vi-fields,.vi-installed,.vi-book) {display:flex; align-items:center; gap:10px}
+#vln-installer :is(header,footer) {flex-shrink:0; padding:15px 28px}
+#vln-installer header {border-bottom:1px solid var(--line); padding-right:16px}
+#vln-installer h2 {font-size:21px; flex:1; letter-spacing:.02em}
+#vln-installer h3 {font-size:18px; margin:0 0 16px; line-height:1.5}
+#vln-installer a, #navManual {color:#364db6; text-underline-offset:3px}
+#navManual {display:inline-flex; align-items:center; text-decoration:none}
+#vln-installer .vi-book {min-height:44px; text-decoration:none; font-size:14px; gap:6px; font-weight:600}
+#vln-installer .vi-book svg {width:18px;height:18px}
+#vln-installer .vi-book:hover,#navManual:hover {text-decoration:underline}
+#vln-installer button {border-radius:10px; padding:9px 17px; font-size:14px; min-height:44px;
+    border:1px solid #d5ddeb; color:#354665; font-weight:600; background:white; transition:background 150ms}
+#vln-installer :is(.vi-close,.vi-bare) {background:transparent; border:0}
+#vln-installer .vi-close {font:24px/1 Arial; padding:0; width:44px}
+#vln-installer .vi-bare {color:var(--accent); margin-right:auto; padding-inline:4px}
+#vln-installer button:hover {background:#eef2ff}
+#vln-installer .vi-primary {color:white; background:var(--accent); border-color:transparent; padding-inline:24px}
+#vln-installer .vi-primary:hover {background:#3344af}
+#vln-installer button:disabled {background:#edf0f6; color:#68748c; cursor:not-allowed; border-color:transparent}
+#vln-installer .vi-body {overflow:auto; overscroll-behavior:contain; padding:24px 28px; overflow-wrap:anywhere}
+#vln-installer .vi-plans {display:grid; grid-template-columns:1fr 1fr; gap:16px}
+#vln-installer .vi-choice {position:relative; border-radius:16px; border:1px solid #d1daeb;
+    cursor:pointer; overflow:hidden; display:flex; flex-direction:column; transition:border-color 150ms, box-shadow 150ms}
+#vln-installer .vi-choice:hover {border-color:#8297e5}
+#vln-installer .vi-choice:has(:checked) {border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); background:#f8f9ff}
+#vln-installer .vi-choice:has(:focus-visible) {outline:3px solid #8098eb; outline-offset:4px}
+#vln-installer .vi-choice input {position:absolute; top:14px;right:14px; width:21px; height:21px;
+    accent-color:var(--accent); background:white; border-radius:50%; box-shadow:0 0 0 2px white; outline:0}
+#vln-installer .vi-art svg {display:block; width:100%}
+#vln-installer .vi-copy {display:flex; flex-direction:column; gap:7px; padding:16px 18px; flex:1; color:var(--muted); font-size:14px}
+#vln-installer strong {display:block; font-size:18px; color:var(--ink)}
+#vln-installer .vi-copy .vi-example {color:#344982; background:#edf2fc; padding:7px 10px; border-radius:7px; margin-top:auto}
+#vln-installer small {font-size:13px}
+#vln-installer .vi-badge {font-size:12px; display:inline-block; background:#e8ecff; color:#364bb0;
+    font-weight:600; margin-left:9px; border-radius:6px; padding:2px 7px; vertical-align:2px}
+#vln-installer .vi-muted a {white-space:nowrap}
+#vln-installer #vi-options {margin-top:18px}
+#vln-installer .vi-tip {color:#176554; background:#edf8f5; padding:11px 14px; border-radius:10px; font-size:14px}
+#vln-installer .vi-tip::before {content:"✓"; font-weight:bold; margin-right:9px}
+#vln-installer details {margin-top:6px; color:var(--muted); font-size:14px}
+#vln-installer summary {line-height:44px; color:#36466b; font-weight:600; width:fit-content}
+#vln-installer .vi-fields {flex-wrap:wrap; justify-content:space-between; margin-bottom:8px}
+#vln-installer select {color:var(--ink); padding:8px 12px; min-height:44px; background:white; border:1px solid #bdc9db; border-radius:8px; max-width:100%}
+#vln-installer .vi-muted {color:var(--muted); font-size:13px}
+#vln-installer details[open] {border-bottom:1px solid var(--line); padding-bottom:12px; margin-bottom:12px}
+#vln-installer #vi-warning {color:#873908; background:#fff5e8; border-radius:10px; padding:12px; margin-top:12px}
+#vln-installer footer {justify-content:flex-end; border-top:1px solid var(--line); background:#fafbff; flex-wrap:wrap}
+#vln-installer .vi-installed {padding:18px; gap:20px; background:#f4f7ff; border-radius:14px; margin-bottom:16px}
+#vln-installer .vi-installed p {color:var(--muted); font-size:14px}
+#vln-installer .vi-mini svg {width:180px; height:auto; display:block; border-radius:10px; background:#e8eeff}
+#vln-installer .vi-row {flex-wrap:wrap}
+#vln-installer [data-op=upgrade] {color:var(--accent)}
+#vln-installer #vi-outcome {text-align:center; padding:14px 0; outline:none}
+#vln-installer .vi-state {border-radius:50%; width:54px; height:54px; display:grid; place-items:center;
+    font-size:26px; font-weight:bold; margin:0 auto 14px; background:#e7f8f3; color:#06735c}
+#vln-installer .vi-state:empty {background:none; border:4px solid #e6ebff; border-top-color:var(--accent); animation:vi-spin 1s linear infinite}
+#vln-installer .vi-state.failed {color:#96370e; background:#fff2df}
+@keyframes vi-spin {to {transform:rotate(360deg)}}
+#vln-installer #vi-track {display:flex; gap:6px; margin:18px 0}
+#vln-installer #vi-track span {flex:1; border-top:4px solid #e6ebf5; padding-top:8px; font-size:13px; color:var(--muted)}
+#vln-installer #vi-track .active {color:var(--accent); border-top-color:var(--accent)}
+#vln-installer #vi-help {color:var(--muted); margin:10px 0; font-size:14px}
+#vln-installer [data-op=cpu] {display:block; margin:16px auto 0; color:var(--accent)}
+@media (max-width:650px) {
+    #vln-installer {font-size:14px; border-radius:16px; max-height:96dvh}
+    #vln-installer :is(header,footer) {padding:10px 14px; gap:8px}
+    #vln-installer header {padding-right:4px}
+    #vln-installer h2 {font-size:18px}
+    #vln-installer h3 {font-size:16px; margin-bottom:12px}
+    #vln-installer .vi-body {padding:15px}
+    #vln-installer .vi-plans {grid-template-columns:1fr; gap:12px}
+    #vln-installer .vi-choice {flex-direction:row; align-items:center}
+    #vln-installer .vi-art {display:none}
+    #vln-installer .vi-copy {padding:13px; gap:5px}
+    #vln-installer .vi-copy strong {font-size:16px; padding-right:28px}
+    #vln-installer .vi-copy .vi-example {font-size:13px; padding:4px 7px}
+    #vln-installer .vi-installed {padding:14px}
+    #vln-installer .vi-mini {display:none}
+    #vln-installer button,#vln-installer .vi-primary {padding-inline:12px}
+    #vln-installer .vi-fields select {width:100%}
+    #vln-installer #vi-options {margin-top:12px}
+}
+@media (prefers-reduced-motion:reduce) {
+    #vln-installer .vi-state:empty {animation:none}
+    #vln-installer * {transition:none}
+}
+.vln-doc {font:16px/1.85 "Segoe UI","Microsoft YaHei",sans-serif; color:#223452; margin:0; background:#f3f6fc}
+.vln-doc nav {position:sticky; top:0; background:white; padding:14px 5vw; display:flex; justify-content:space-between; border-bottom:1px solid #dde5fa}
+.vln-doc a {color:#334ebb; text-underline-offset:3px}
+.vln-doc article {max-width:850px; background:white; margin:24px auto; border-radius:16px; padding:clamp(16px,5vw,56px); overflow-wrap:anywhere}
+.vln-doc :is(h1,h2,h3) {scroll-margin-top:80px; line-height:1.4}
+.vln-doc h1 {margin-top:0}
+.vln-doc h2 {border-top:1px solid #e5eaf3; padding-top:24px; margin-top:36px}
+.vln-doc img {max-width:100%; border-radius:8px}
+.vln-doc table,.vln-doc pre {display:block; overflow-x:auto; border-collapse:collapse; font-size:14px}
+.vln-doc :is(td,th) {border:1px solid #dce2f0; padding:9px; text-align:left}
+.vln-doc :is(th,pre) {background:#f1f5fc}
+.vln-doc pre {padding:14px; border-radius:9px}
+.vln-doc code {background:#f3f5fa; border-radius:4px; padding:2px 4px}

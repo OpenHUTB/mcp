@@ -20,6 +20,14 @@ PROFILES = {
     "fountain": ("round fountain", "圆形喷泉", ("圆形水池", "喷水结构")),
 }
 VISION_MODEL = "qwen3-vl-plus"
+# Match whole phrases only. Unknown constraints must still require review.
+ATTRIBUTE_ALIASES = {
+    "round": "圆形", "circular": "圆形", "round basin": "圆形水池", "circular basin": "圆形水池",
+    "green": "绿色", "green surface": "绿色场地", "green court": "绿色场地",
+    "light-colored lines": "浅色标线", "light-colored markings": "浅色标线",
+    "light-colored boundary lines": "浅色边线", "light boundary lines": "浅色边线",
+    "带浅色边线": "浅色边线", "带浅色标线": "浅色标线",
+}
 COURT_TYPES = {
     "soccer": ("soccer field", "足球场", ("足球", "soccer", "football")),
     "basketball": ("basketball court", "篮球场", ("篮球", "basketball")),
@@ -74,8 +82,9 @@ def load_target(instruction, profile, standoff):
     system = (
         "把用户给出的无人机自然语言单目标搜索指令抽取成 JSON。"
         "键为 profile、prompt、name、attributes、standoff_m、clarify。"
-        "profile 为 pier、court、fountain 或 other，prompt 是 YOLOE 用的简短英文目标类别，"
-        "name 是简短中文名，attributes 是用户明确要求的可见特征字符串数组，"
+        "profile 为 pier、court、fountain 或 other，prompt 只写 YOLOE 用的英文目标类别，"
+        "未指定球类的球场用 sports court，颜色和标线等要求放在 attributes 中，"
+        "name 是简短中文名，attributes 是用户明确要求的可见特征数组，每个特征用独立的中文短语，"
         "standoff_m 是目标表面悬停距离（米）或 null，clarify 为 null 或一句澄清问题。"
         "不要补充用户没说的特征。遇到多个目标、否定或额外飞行动作，填写 clarify。"
     )
@@ -105,7 +114,8 @@ def load_target(instruction, profile, standoff):
         profile = "court"
         if court_kind(prompt) != kind:
             prompt = COURT_TYPES[kind][0]
-    return Target(profile, prompt, name, tuple(attributes), distance or 30.0, False, kind)
+    features = tuple(ATTRIBUTE_ALIASES.get(item.strip().casefold(), item.strip()) for item in attributes)
+    return Target(profile, prompt, name, features, distance or 30.0, False, kind)
 
 
 def local_evidence(view, mask, target):

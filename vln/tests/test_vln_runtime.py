@@ -20,7 +20,8 @@ sys.path.insert(0, str(MAIN))
 from camera import Detection, LandmarkDetector
 from flight import Flight, NavigationStopped
 from map_places import find_map_place, load_map_place
-from open_mission import follow_plan, is_map_destination, map_standoff, plan_map_destination, run_open, select_map_prior
+from open_mission import (follow_plan, is_map_destination, map_standoff, mapped_court_point,
+                          plan_map_destination, run_open, select_map_prior)
 from open_target import CandidateReview, Target, load_target, local_evidence
 from runlog import RUNS, new_run_id, run_logging, run_path
 from vision import Vision, range_to_mask
@@ -123,6 +124,59 @@ class RunTests(unittest.TestCase):
     def test_local_target_preserves_standoff(self):
         target = load_target("找绿色球场", "court", 24)
         self.assertEqual((target.prompt, target.standoff_m), ("sports court", 24))
+
+    def test_qwen_round_attribute_reaches_local_fountain_check(self):
+        reply = dict(profile="fountain", prompt="fountain", name="喷泉",
+                     attributes=["circular"], standoff_m=30)
+        mask = np.zeros((100, 100), np.uint8)
+        cv2.circle(mask, (50, 50), 46, 1, -1)
+        frame = np.full((100, 100, 3), [190, 130, 40], np.uint8)
+        frame[43:57, 43:57] = 240
+        view = SimpleNamespace(confidence=0.9, image=frame, box=(0, 0, 100, 100))
+        with patch("open_target.request", return_value=reply):
+            target = load_target("寻找一个圆形的喷水景观", None, None)
+            self.assertFalse(target.preset)
+            self.assertEqual(local_evidence(view, mask, target), "match")
+            reply["attributes"] = ["circular", "red lights"]
+            extra = load_target("寻找带红灯的圆形喷泉", None, None)
+            self.assertEqual(local_evidence(view, mask, extra), "review")
+
+    def test_qwen_court_attributes_keep_unknown_constraints(self):
+        reply = dict(profile="court", prompt="sports court", name="球场",
+                     attributes=[" Green ", "light-colored boundary lines", "blue fence"])
+        with patch("open_target.request", return_value=reply):
+            target = load_target("找浅色边线、蓝色围栏的绿色球场", None, None)
+        self.assertEqual(target.attributes, ("绿色", "浅色边线", "blue fence"))
+
+    def test_generic_mapped_court_requires_local_lines_and_correct_location(self):
+        place = {"id": "T10-P19"}
+        pos = np.array([12., 18., 20.])
+        reply = dict(profile="court", name="绿色球场", prompt="green court with light colored lines",
+                     attributes=["带浅色边线"])
+        with patch("open_target.request", return_value=reply):
+            target = load_target("帮我找一个带浅色边线的绿色球场", None, None)
+        self.assertIsNone(mapped_court_point(target, {"id": "T10-P10"}, pos))
+        known = mapped_court_point(target, place, pos)
+        self.assertIs(known, pos)
+        image = np.full((220, 400, 3), [98, 125, 108], np.uint8)
+        view = SimpleNamespace(point=pos, confidence=0.95, image=image, box=(0, 0, 400, 220),
+                               source="town10hd")
+        reviewer = CandidateReview(target, RUNS, [], 0, known_court=known)
+        try:
+            self.assertFalse(reviewer.accept(view, None, monotonic()))
+            cv2.line(image, (200, 50), (200, 199), (225, 225, 225), 2)
+            cv2.line(image, (45, 80), (355, 80), (225, 225, 225), 2)
+            self.assertEqual(reviewer.accept(view, None, monotonic()), "mapped_basketball_visual")
+            view.point = pos + [30., 0., 0.]
+            self.assertFalse(reviewer.accept(view, None, monotonic()))
+        finally:
+            reviewer.close()
+
+    def test_mapped_court_never_substitutes_a_different_sport(self):
+        for name, prompt, kind in [("足球场", "soccer field", "soccer"), ("球场", "tennis court", None),
+                                   ("网球场", "sports court", None)]:
+            target = Target("court", prompt, name, (), 30, False, kind)
+            self.assertIsNone(mapped_court_point(target, {"id": "T10-P19"}, np.zeros(3)))
 
     def test_depth_uses_mask_and_rejects_invalid(self):
         depth = np.full((40, 60), 100.0, dtype=np.float32)

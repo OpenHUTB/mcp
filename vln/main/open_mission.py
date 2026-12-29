@@ -117,7 +117,21 @@ def follow_plan(flight, vision, views, report, progress, max_viewpoints, map_poi
     return None
 
 
-def load_detector(path, target, confidence, requested_device="auto", *, specialist_path=None):
+def mapped_court_point(target, place, map_point):
+    """A mapped basketball court can also satisfy an untyped sports court request."""
+    if target.profile != "court" or not place or place["id"] != "T10-P19":
+        return None
+    if target.court_kind == "basketball":
+        return map_point
+    if target.court_kind is None and target.name in {"球场", "绿色球场", "运动场", "绿色运动场"}:
+        words = set(target.prompt.casefold().replace("-", " ").split())
+        if "court" in words and words <= {"court", "sports", "green", "with", "light", "colored",
+                                          "boundary", "lines", "markings"}:
+            return map_point
+    return None
+
+
+def load_detector(path, target, confidence, requested_device="auto", *, specialist_path=None, mapped_court=False):
     config_directory = PROJECT / "MainLOG" / ".ultralytics"
     config_directory.mkdir(parents=True, exist_ok=True)
     os.environ["YOLO_CONFIG_DIR"] = str(config_directory)
@@ -141,7 +155,7 @@ def load_detector(path, target, confidence, requested_device="auto", *, speciali
     proposal_confidence = min(confidence, max(0.12, confidence * 0.5))
     detector = UltralyticsDetector(model, device, proposal_confidence, segmentation=True)
     trained_class = {"pier": "pier", "fountain": "fountain"}.get(target.profile)
-    if target.court_kind == "basketball":
+    if target.court_kind == "basketball" or mapped_court:
         trained_class = "basketball_court"
     if trained_class and specialist_path is not None and specialist_path.is_file():
         specialist = YOLO(str(specialist_path))
@@ -329,8 +343,10 @@ def run_open(args, approach, *, map_only=False):
         else:
             path = Path(args.weights).resolve()
             specialist_path = None if args.no_specialist else SPECIALIST_WEIGHTS
+            known_court = mapped_court_point(target, place, map_point)
             model, detector, device = load_detector(path, target, args.conf, args.device,
-                                                    specialist_path=specialist_path)
+                                                    specialist_path=specialist_path,
+                                                    mapped_court=known_court is not None)
             report["model"] = {"file": path.name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
                                "device": str(device), "min_confidence": args.conf,
                                "cloud": VISION_MODEL if args.cloud_budget else None}
@@ -343,8 +359,6 @@ def run_open(args, approach, *, map_only=False):
             report["search_plan"] = {"planned": len(views), "bounds_carla_xy_m": bounds,
                                      "relative_ground_height_m": args.search_height, "grid_spacing_m": SEARCH_CELL}
             check_cancel()
-            known_court = map_point if (target.court_kind == "basketball"
-                                        and report.get("map_prior", {}).get("id") == "T10-P19") else None
             review = CandidateReview(target, directory, report["reviews"], args.cloud_budget, known_court=known_court)
             vision = Vision(flight.client, model, target.prompt, device, args.conf,
                             detector=detector, headless=args.no_preview,

@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+
+<html class="writer-html5" lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="IE=edge" http-equiv="X-UA-Compatible"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<link href="../../img/favicon.ico" rel="shortcut icon"/>
+<title>在 MCP 网页里使用无人机导航 - OpenHUTB 文档模板</title>
+<link href="../../css/theme.css" rel="stylesheet"/>
+<link href="../../css/theme_extra.css" rel="stylesheet"/>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" rel="stylesheet"/>
+<link href="../../extra.css" rel="stylesheet"/>
+<script>
+        // Current page data
+        var mkdocs_page_name = "\u5728 MCP \u7f51\u9875\u91cc\u4f7f\u7528\u65e0\u4eba\u673a\u5bfc\u822a";
+        var mkdocs_page_input_path = "vln/\u7528\u6237\u4f7f\u7528\u624b\u518c.md";
+        var mkdocs_page_url = null;
+      </script>
+<!--[if lt IE 9]>
+      <script src="../../js/html5shiv.min.js"></script>
+    <![endif]-->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+<script>hljs.highlightAll();</script>
+</head>
+<body class="wy-body-for-nav" role="document">
+<div class="wy-grid-for-nav">
+<nav class="wy-nav-side stickynav" data-toggle="wy-nav-shift">
+<div class="wy-side-scroll">
+<div class="wy-side-nav-search">
+<a class="icon icon-home" href="../.."> OpenHUTB 文档模板
+        </a><div role="search">
+<form action="../../search.html" class="wy-form" id="rtd-search-form" method="get">
+<input aria-label="Search docs" name="q" placeholder="搜索文档" title="Type search term here" type="text"/>
+</form>
+</div>
+</div>
+<div aria-label="Navigation menu" class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation">
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../..">首页</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../new-features/">New Features</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../implementation/">实现原理</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../setup/">环境配置</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../scenario/">场景生成</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../new-assets/">新资产与测试方法</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../road/">路网生成</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../carla/">CARLA 执行</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../trajectory/">轨迹合成</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../gallery/">效果展示</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../limits/">实测数据与限制</a>
+</li>
+</ul>
+</div>
+</div>
+</nav>
+<section class="wy-nav-content-wrap" data-toggle="wy-nav-shift">
+<nav aria-label="Mobile navigation menu" class="wy-nav-top" role="navigation">
+<i class="fa fa-bars" data-toggle="wy-nav-top"></i>
+<a href="../..">OpenHUTB 文档模板</a>
+</nav>
+<div class="wy-nav-content">
+<div class="rst-content"><div aria-label="breadcrumbs navigation" role="navigation">
+<ul class="wy-breadcrumbs">
+<li><a aria-label="Docs" class="icon icon-home" href="../.."></a></li>
+<li class="breadcrumb-item active">在 MCP 网页里使用无人机导航</li>
+<li class="wy-breadcrumbs-aside">
+<a href="https://github.com/OpenHUTB/template/edit/master/docs/vln/用户使用手册.md"> 编辑页面</a>
+</li>
+</ul>
+<hr/>
+</div>
+<div class="document" itemscope="itemscope" itemtype="http://schema.org/Article" role="main">
+<div class="section" itemprop="articleBody">
+<div><h1 id="在-mcp-网页里使用无人机导航">在 MCP 网页里使用无人机导航</h1>
+<p>在 Town10HD 场景中，你可以让无人机飞到一个已知地点，也可以让它用摄像头寻找目标。本手册用 <strong>文化中心正门</strong> 和 <strong>文澜喷泉</strong> 演示两种飞法。两项练习都可以本地完成。</p>
+<p><a href="#%E5%87%86%E5%A4%87%E7%8E%AF%E5%A2%83">准备环境</a> · <a href="#%E9%80%89%E6%8B%A9%E8%AE%A1%E7%AE%97%E8%AE%BE%E5%A4%87">选择计算设备</a> · <a href="#%E6%89%93%E5%BC%80%E7%BD%91%E9%A1%B5">打开网页</a> · <a href="#%E9%A2%84%E8%A7%88%E5%9C%B0%E5%9B%BE">预览地图</a> · <a href="#%E6%A3%80%E6%9F%A5%E9%A3%9E%E8%A1%8C%E7%8E%AF%E5%A2%83">检查飞行环境</a> · <a href="#%E5%9C%B0%E5%9B%BE%E7%9B%B4%E8%BE%BE">地图直达</a> · <a href="#%E8%A7%86%E8%A7%89%E5%AF%BC%E8%88%AA">视觉导航</a> · <a href="#%E5%8F%96%E6%B6%88%E4%B8%8E%E5%81%9C%E6%AD%A2">取消与停止</a> · <a href="#%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98">常见问题</a> · <a href="#%E6%9B%B4%E6%96%B0%E4%B8%8E%E5%81%9C%E7%94%A8">更新与停用</a></p>
+<p><strong>已经看到下方按钮？</strong> 可以直接从<a href="#%E9%A2%84%E8%A7%88%E5%9C%B0%E5%9B%BE">预览地图</a>开始。</p>
+<p><img alt="无人机导航栏，上排是地图预览、配置 AI 服务 和环境检查，下排选择模式、输入目的地或查看进度" src="../images/%E5%AF%BC%E8%88%AA%E5%85%A5%E5%8F%A3.png"/></p>
+<table>
+<thead>
+<tr>
+<th>你想做什么</th>
+<th>需要准备什么</th>
+<th>完成标志</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>先看看地图</td>
+<td>包含内置导航的 MCP 网页</td>
+<td>能搜索地点，看到两张地图</td>
+</tr>
+<tr>
+<td>飞到文化中心正门</td>
+<td>再准备 HUTB 仿真器和 VLN 的 Python 环境</td>
+<td>网页显示已按地图到达，并给出距地图点的距离</td>
+</tr>
+<tr>
+<td>让无人机识别喷泉</td>
+<td>再安装视觉模型</td>
+<td>网页显示已确认目标、悬停距离和最终确认图</td>
+</tr>
+</tbody>
+</table>
+<h2 id="准备环境">准备环境</h2>
+<p>适用于包含内置导航的 Windows x64 版 HUTB MCP。克隆此版本或下载并解压 ZIP 后，打开同时包含 <code>mcp.bat</code>、<code>llm</code> 和 <code>vln</code> 的 MCP 根目录。<strong>本手册中的 PowerShell 命令均在这里执行。</strong></p>
+<ul>
+<li><strong>只看地图</strong>　已有网页环境时可直接<a href="#%E6%89%93%E5%BC%80%E7%BD%91%E9%A1%B5">打开网页</a>。地点目录随源码提供，预览图首次查看时联网下载，不用安装导航环境。</li>
+<li><strong>准备飞行</strong>　准备 64 位 Python 3.10 和配套的 HUTB，视觉方式另需 Git。在文件资源管理器的地址栏输入 <code>powershell</code> 并回车，先检查仿真器，再选择安装方式。本机网页可以直接安装，也可使用命令行。</li>
+</ul>
+<h3 id="使用已有仿真器">使用已有仿真器</h3>
+<p>在 MCP 根目录检查仿真器和客户端安装包。</p>
+<div class="highlight"><pre><span></span><code><span class="nb">Test-Path</span> <span class="p">.\</span><span class="n">hutb</span><span class="p">\</span><span class="n">CarlaUE4</span><span class="p">.</span><span class="n">exe</span>
+<span class="nb">Get-ChildItem</span> <span class="p">.\</span><span class="n">hutb</span><span class="p">\</span><span class="n">PythonAPI</span><span class="p">\</span><span class="n">carla</span><span class="p">\</span><span class="n">dist</span><span class="p">\</span><span class="n">hutb</span><span class="p">-*</span><span class="n">-cp310-cp310-win_amd64</span><span class="p">.</span><span class="n">whl</span>
+</code></pre></div>
+<p>第一行应返回 <code>True</code>，第二行应列出一个匹配的 wheel 文件。若仿真器在其他磁盘，且根目录下<strong>还没有</strong> <code>hutb</code>，可以创建目录联接。下面的路径请换成实际包含 <code>CarlaUE4.exe</code> 的文件夹。</p>
+<div class="highlight"><pre><span></span><code><span class="nb">New-Item</span> <span class="n">-ItemType</span> <span class="n">Junction</span> <span class="n">-Path</span> <span class="p">.\</span><span class="n">hutb</span> <span class="n">-Target</span> <span class="s2">"E:\Simulators\hutb"</span>
+</code></pre></div>
+<p>已有 <code>hutb</code> 时先检查它的目标，不要覆盖或删除原目录。安装脚本的 <code>--hutb</code> 参数只能指定 Python 客户端的来源。网页的「无人机模式」按钮仍从主项目的 <code>hutb</code> 目录启动仿真器。</p>
+<h2 id="选择计算设备">选择计算设备</h2>
+<p>双击 <strong>mcp.bat</strong> 后，打开 <strong>无人机操作 → 导航设置</strong>。以下两种方式任选其一。如果只想看地图，点「仅预览地图」即可。</p>
+<p><img alt="首次安装时选择基础导航或智能视觉导航" src="../images/%E5%AF%BC%E8%88%AA%E8%AE%BE%E7%BD%AE.png"/></p>
+<ul>
+<li><strong>基础导航</strong> 适合按地名或编号飞行，例如「飞到文化中心正门」。无需下载视觉模型。</li>
+<li><strong>智能视觉导航</strong> 已包含基础导航，还能用摄像头搜索和接近目标，例如「找到文澜喷泉，在 30 米外悬停」。需要 Git，视觉模型约 290 MB，运行依赖另计。请先阅读<a href="../../vln/THIRD_PARTY_NOTICES.md">模型使用许可</a>。</li>
+</ul>
+<p>选好后点 <strong>开始安装</strong>。网页预先检测 NVIDIA 显卡和驱动报告的 CUDA 版本，满足当前加速包要求时优先选择显卡，其他情况使用电脑处理器。安装后会验证实际可用性。可在 <strong>高级设置 → 视觉推理设备</strong> 中手动选择。显卡版安装失败时，可点「改用电脑处理器安装」用 CPU 完成视觉识别。</p>
+<p>安装期间保持 MCP 服务运行。可以点「后台运行」，稍后打开「导航设置」查看进度。完成后，先切换至无人机模式，再<a href="#%E6%A3%80%E6%9F%A5%E9%A3%9E%E8%A1%8C%E7%8E%AF%E5%A2%83">检查飞行环境</a>。检查不会自动起飞。</p>
+<p>已有安装记录时，点「检查安装环境」离线检查，故障时点「自动修复」。基础导航可升级到智能视觉导航。切换设备需要替换项目内的推理依赖，确认后才会执行。安装日志位于 <code>logs/vln-setup.log</code>。使用 <code>VLN_PYTHON</code> 或 <code>VLN_MODELS_DIR</code> 复用外部目录时，请在原目录维护。</p>
+<p>命令行备用方式为双击根目录的 <strong>install_vln.bat</strong>，输入数字并回车。程序会在 <code>vln\.venv</code> 创建导航环境，网页用自己的 Python。安装或修复前请先结束飞行。</p>
+<table>
+<thead>
+<tr>
+<th>选项</th>
+<th>用途</th>
+<th>PowerShell 等效命令</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>地图直达，按地点飞行</td>
+<td><code>.\install_vln.bat --map-only</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td>地图直达和 CPU 视觉导航</td>
+<td><code>.\install_vln.bat --profile cpu</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td>地图直达和 NVIDIA GPU 视觉导航（CUDA 12.8）</td>
+<td><code>.\install_vln.bat --profile gpu</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td>按安装记录离线检查，不启动仿真器</td>
+<td><code>.\install_vln.bat --check</code></td>
+</tr>
+<tr>
+<td>5</td>
+<td>补装缺失依赖、修复 OpenCV 冲突、校验并替换损坏权重</td>
+<td><code>.\install_vln.bat --repair</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>只用地图直达</strong>　选 1 新建的环境不含 PyTorch、TorchVision、Ultralytics、CLIP 和视觉权重。之后可选 2 或 3 升级。对已装的视觉版选择 1 不会卸载视觉包。旧命令的 <code>--skip-models</code> 只跳过模型，仍安装视觉包。</p>
+<p><strong>视觉导航</strong>　请先查看<a href="../../vln/THIRD_PARTY_NOTICES.md">模型使用条件</a>。MobileCLIP2-B 限非商业科研。安装器默认校验三个模型（共约 290 MB），Python 依赖另计。已有模型可用 <code>.\install_vln.bat --profile cpu --source-dir "E:\Models"</code> 导入。权重可离线提供，安装依赖仍可能需要网络。CPU 选项只影响视觉推理，HUTB 仍需要能运行场景的图形硬件。</p>
+<p><strong>GPU 选择</strong>　选 3 要求支持 CUDA 12.8 的 NVIDIA 驱动。安装器实际执行一次 GPU 运算，失败时可改选 2。若使用<a href="https://pytorch.org/get-started/locally/">官方其他软件源</a>，通过 <code>--torch-index-url</code> 指定，修复时再次提供相同参数。若要保留两种环境，可用 <code>--venv ..\vln-gpu-env</code> 另建环境，再将根目录本地 <code>.env</code> 中的 <code>VLN_PYTHON</code> 设为新环境的 <code>Scripts/python.exe</code> 绝对路径，重启服务。</p>
+<p><strong>检查与修复</strong>　显示“检查通过”后再打开网页。选 4 检查导入、依赖一致性、地点目录和相机配置，视觉版还会检查模型校验值和推理设备。选 5 需要已有环境和 HUTB 客户端，可能联网。安装中断或切换设备失败时，重新选择目标版本。若地点目录或相机配置损坏，请从相同版本的源码恢复。仅预览图损坏时，联网重新打开地图预览即可。</p>
+<h2 id="打开网页">打开网页</h2>
+<p>更新到内置版后，请重启已有的 MCP 网页服务。使用配套启动脚本时，双击 <code>mcp.bat</code>。首次可运行 <code>.\mcp.bat --setup-only</code> 准备依赖，不启动仿真器和网页。没有 <code>hutb</code> 目录时会调用下载器，已有该目录但内容不完整时会停止。脚本优先使用根目录 <code>.venv</code>，其次使用已有配套 Conda 环境，再尝试 <code>py -3.10</code> 创建 <code>.venv</code>，找不到时回退到配套安装包。若想手动准备或只启动网页，可按下面的方式操作。</p>
+<details>
+<summary>首次手动安装 MCP 网页环境</summary>
+
+确认上面的 HUTB wheel 检查只找到一个文件。在 MCP 根目录执行一次。这里创建的 `.venv` 供网页使用，和 `vln\.venv` 分开。
+
+<div class="highlight"><pre><span></span><code><span class="n">py</span> <span class="p">-</span><span class="n">3</span><span class="p">.</span><span class="n">10</span> <span class="n">-m</span> <span class="n">venv</span> <span class="p">.</span><span class="n">venv</span>
+<span class="nv">$web</span> <span class="p">=</span> <span class="s2">".\.venv\Scripts\python.exe"</span>
+<span class="nv">$wheel</span> <span class="p">=</span> <span class="nb">Get-Item</span> <span class="p">.\</span><span class="n">hutb</span><span class="p">\</span><span class="n">PythonAPI</span><span class="p">\</span><span class="n">carla</span><span class="p">\</span><span class="n">dist</span><span class="p">\</span><span class="n">hutb</span><span class="p">-*</span><span class="n">-cp310-cp310-win_amd64</span><span class="p">.</span><span class="n">whl</span>
+<span class="p">&amp;</span> <span class="nv">$web</span> <span class="n">-m</span> <span class="n">pip</span> <span class="n">install</span> <span class="p">-</span><span class="n">-upgrade</span> <span class="n">pip</span> <span class="n">wheel</span> <span class="s2">"setuptools&lt;81"</span>
+<span class="p">&amp;</span> <span class="nv">$web</span> <span class="n">-m</span> <span class="n">pip</span> <span class="n">install</span> <span class="n">-r</span> <span class="n">llm</span><span class="p">/</span><span class="n">requirements</span><span class="p">.</span><span class="n">txt</span> <span class="nv">$wheel</span><span class="p">.</span><span class="n">FullName</span>
+<span class="p">&amp;</span> <span class="nv">$web</span> <span class="n">-m</span> <span class="n">pip</span> <span class="n">check</span>
+</code></pre></div>
+</details>
+<p>使用上述手动环境时，每次启动执行下面这行。若网页已有其他 Python 环境，将行首解释器换成对应路径。已用 <code>mcp.bat</code> 启动网页时无需重复执行。</p>
+<div class="highlight"><pre><span></span><code><span class="p">.\.</span><span class="n">venv</span><span class="p">\</span><span class="n">Scripts</span><span class="p">\</span><span class="n">python</span><span class="p">.</span><span class="n">exe</span> <span class="n">-X</span> <span class="n">utf8</span> <span class="n">-m</span> <span class="n">uvicorn</span> <span class="n">main_ai</span><span class="p">:</span><span class="n">app</span> <span class="p">-</span><span class="n">-app-dir</span> <span class="n">llm</span> <span class="p">-</span><span class="n">-host</span> <span class="n">127</span><span class="p">.</span><span class="n">0</span><span class="p">.</span><span class="n">0</span><span class="p">.</span><span class="n">1</span> <span class="p">-</span><span class="n">-port</span> <span class="n">3000</span>
+</code></pre></div>
+<p>打开启动窗口显示的地址（默认 <a href="http://127.0.0.1:3000/">MCP 智能助手</a>），点击顶部 <strong>无人机操作</strong>，在 AirSim 按钮下找到导航栏。所有导航指令和结果都在这个对话框中显示，不需要另开检测窗口。</p>
+<h2 id="预览地图">预览地图</h2>
+<ol>
+<li>点击 <strong>地图预览</strong>。对话框显示 96 个地点。首次查看时，运行 MCP 的电脑会下载两张图（共约 25.5 MB），校验后保存在 <code>vln/map_data/cache/</code>，以后可离线查看。下载失败仍可搜索地点和导航。无网络时可按<a href="../../vln/RESOURCES.md#%E5%9C%B0%E5%9B%BE%E4%B8%8E%E5%9D%90%E6%A0%87">地图与坐标</a>手动导入原图。点击「定位到地名详图」或「定位到建筑门牌图」可以跳到对应图片，点击图片可查看原图。</li>
+<li>搜索 <code>P11</code>，确认结果为「文化中心正门」。<code>B07</code> 对应的是「澄湾文化中心」楼体，两者的目标坐标不同。</li>
+<li>点击地点只会填入对话框。现在可以按 <strong>Esc</strong> 或点 <strong>返回聊天</strong> 退出，等飞行环境就绪再发送。</li>
+</ol>
+<details>
+<summary>查看 P11 搜索结果与两张地图</summary>
+
+![搜索 P11 后的文化中心正门，以及对话框内的地名详图和建筑门牌图](images/地图预览.png)
+
+</details>
+<h2 id="检查飞行环境">检查飞行环境</h2>
+<ol>
+<li>若已有合适的 Town10HD AIR 场景，先直接检查。否则在网页「仿真模式」下点 <strong>无人机模式</strong>。切换会重启本项目登记的仿真器并清空场景，请先保存需要保留的内容。外部启动的仿真器需自行关闭。</li>
+<li>等待地图加载完成，回到 <strong>无人机操作</strong>。先选 <strong>基础导航</strong>，再点 <strong>环境检查</strong>。检查不会起飞。确认网页能读取地点目录、Town10HD 异步模式和 SimpleFlight。</li>
+<li>使用视觉导航前，切换到 <strong>视觉导航</strong>，再检查一次。此时还要验证模型和相机。下图中的 CPU 表示这次检查使用 CPU，视觉依赖和相机均已通过。</li>
+</ol>
+<p><img alt="VLN 环境检查通过，检测到 96 个地点、模型文件、SimpleFlight、1280 × 960 的 RGB 图和深度图" src="../images/%E7%8E%AF%E5%A2%83%E6%A3%80%E6%9F%A5.png"/></p>
+<h2 id="地图直达">地图直达</h2>
+<p>在网页上，这个模式叫「基础导航」。</p>
+<p><strong>第一次飞行测试建议先去文化中心正门。</strong> 这个任务只依据地图坐标，便于确认起飞、路径规划和悬停都能正常工作。</p>
+<ol>
+<li>点击 <strong>基础导航 → 前往地点</strong>。</li>
+<li>在底部输入 <code>文化中心正门</code> 并发送。也可以从地图预览中点选 <code>P11</code> 后发送。无需先点手动起飞。</li>
+<li>查看聊天进度。发送后会自动检查环境，通过才会启动任务。到达后点击 <strong>查看任务报告</strong>。</li>
+</ol>
+<p><img alt="地图直达完成，文化中心正门的最终距离为 30.47 米" src="../images/%E5%9C%B0%E5%9B%BE%E7%9B%B4%E8%BE%BE.png"/></p>
+<p>本次示例要求在距地图点 30 米处悬停，实测 30.47 米。这里显示的是无人机与地图点之间的三维距离。地图直达可以没有确认图。</p>
+<h2 id="视觉导航">视觉导航</h2>
+<p>建议从默认起点体验喷泉示例。上一个任务结束后，若需重现默认起点，可在保存场景后重新启动「无人机模式」。从其他位置接续飞行时，障碍物和可见范围会改变搜索路线。</p>
+<ol>
+<li>点击 <strong>视觉导航 → 环境检查</strong>，确认模型和相机通过。</li>
+<li>点击 <strong>前往地点</strong>，输入 <code>文澜喷泉</code>，发送后等待搜索、接近和悬停复核。</li>
+<li>网页提示「已确认」后，点击 <strong>最终确认图</strong> 放大查看目标。示例中绿色框标出喷泉。最终停距以报告为准。</li>
+</ol>
+<p><img alt="视觉导航确认圆形喷泉，网页显示检测框和最终距离 30.31 米" src="../images/%E8%A7%86%E8%A7%89%E5%AF%BC%E8%88%AA.png"/></p>
+<p>本次视觉导航距目标表面 30.31 米。图中数字来自该帧深度测量，两者可能略有差异。示例展示一次实飞结果，其他起点或目标的识别效果会有变化。</p>
+<p>如果想调整停距，可输入 <code>找文澜喷泉，距目标 30 米处悬停</code>。用数字写出距离，停距至少 4 米。</p>
+<h3 id="什么时候需要-qwen">什么时候需要 Qwen</h3>
+<ul>
+<li><code>文澜喷泉</code>、<code>长青里篮球场</code>、<code>望潮栈桥</code> 等简单预设可在本地运行。地图直达支持按明确的名称或编号定位。</li>
+<li>需要解析自定义描述时，在本机网页点 <strong>配置 AI 服务</strong>，输入阿里云百炼密钥并保存。密钥只填在专用窗口中，避免放进聊天框、源码或截图。</li>
+<li>例如输入 <code>找一个带浅色边线的绿色球场</code>。网页会在发送文字给百炼前请求确认，取消后不会启动任务。网页默认关闭云端图像复核。</li>
+<li>Windows 用户的加密文件位于 <code>%LOCALAPPDATA%\OpenHUTB\dashscope-key.dpapi</code>。已设置的 <code>DASHSCOPE_API_KEY</code> 优先。保存成功仅说明已写入本机，未验证额度和有效性。</li>
+</ul>
+<h2 id="取消与停止">取消与停止</h2>
+<ul>
+<li><strong>尚未发送</strong>时按 Esc 可退出输入状态。<strong>已发送</strong>后点「导航进度」查看任务，刷新网页后也可以找回进度。</li>
+<li><strong>需要中止</strong>时点「取消导航」，等待显示已取消并稳定悬停。起飞阶段可能先完成垂直起飞再刹停。取消不会自动降落。等待任务结束后再发送新地点、手动飞行或切换场景。</li>
+<li><strong>取消超时</strong>或显示「悬停未确认」时，先检查仿真器中无人机的实际状态。看到任务结束或控制解锁不能证明飞机已停止。详见<a href="../%E9%83%A8%E7%BD%B2%E4%B8%8E%E9%AA%8C%E6%94%B6/#%E5%AF%BC%E8%88%AA%E6%9C%9F%E9%97%B4%E5%8F%97%E9%99%90%E7%9A%84%E6%93%8D%E4%BD%9C">导航期间受限的操作</a>。</li>
+<li><strong>结束使用</strong>时，先确认任务已结束。手动启动的网页服务可在对应终端按 Ctrl+C 停止，仿真器可另行关闭。</li>
+<li><strong>核对结果</strong>时打开「查看任务报告」。只有 <code>status</code> 为 <code>arrived</code> 才表示到达。取消、目标丢失或失败也可能留下画面。任务记录位于 <code>vln/MainLOG/&lt;任务编号&gt;/</code>，分享前请检查指令、截图与本机路径。</li>
+</ul>
+<h2 id="常见问题">常见问题</h2>
+<table>
+<thead>
+<tr>
+<th>看到的现象</th>
+<th>先检查什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>只有普通 AirSim 按钮</td>
+<td>检查 <code>vln/main/task_api.py</code>、<code>vln/main/readiness.py</code> 是否齐全，以及 <code>.env</code> 中是否设置了 <code>VLN_ENABLED=0</code>。确认已启动内置版目录下的网页服务。</td>
+</tr>
+<tr>
+<td>能看地图，提示找不到 VLN 独立环境</td>
+<td>按所选方案安装导航环境。复用已有环境时检查 <code>VLN_PYTHON</code> 是否指向有效的 Python 可执行文件。</td>
+</tr>
+<tr>
+<td>网页启动提示 other OpenCV providers</td>
+<td>旧环境中存在其他提供 <code>cv2</code> 的包。脚本不会自动卸载网页端已有依赖。保留旧环境备份，在根目录创建干净的 <code>.venv</code>，按上文手动部署。导航环境出现同类冲突时可选 5。</td>
+</tr>
+<tr>
+<td>提示找不到 HUTB wheel 或无法导入 carla、airsim</td>
+<td>确认使用 64 位 Python 3.10，检查 <code>hutb/PythonAPI/carla/dist</code> 下的 cp310 wheel。网页和导航环境都需要匹配的仿真客户端。</td>
+</tr>
+<tr>
+<td>网页无法打开或 3000 端口被占用</td>
+<td>启动脚本会尝试 3317 和 13317，请以启动窗口为准。也可将手动命令中的端口改为 <code>3317</code>，打开 <a href="http://127.0.0.1:3317/">备用地址</a>。</td>
+</tr>
+<tr>
+<td>AirSim 41451 不可用，或相机分辨率错误</td>
+<td>等待 AIR 加载完成。若仍失败，确认没有冲突的仿真器，装好导航环境后再从网页启动「无人机模式」。相机 0 的 RGB 应为 1280 × 960。</td>
+</tr>
+<tr>
+<td>权重缺失或 SHA-256 不符</td>
+<td>执行 <code>py -3.10 vln/download_models.py --check</code>。检查模型目录后，如需替换损坏文件可加 <code>--repair</code> 重新下载，去掉 <code>--check</code>。详见<a href="../../vln/README.md#%E5%9C%B0%E5%9B%BE%E5%92%8C%E6%A8%A1%E5%9E%8B">模型与离线导入</a>。</td>
+</tr>
+<tr>
+<td>显示正在执行其他任务</td>
+<td>先点「导航进度」。等待当前任务结束，或取消并等待悬停。多个网页和命令行程序不能同时控制同一架无人机。</td>
+</tr>
+<tr>
+<td>目标丢失或搜索未完成</td>
+<td>看任务报告中的 <code>status</code> 和 <code>message</code>。可以换一个起点重试。只需到达已知地点时可切换「基础导航」。</td>
+</tr>
+<tr>
+<td>无法保存 Qwen 密钥</td>
+<td>请在运行网页服务的 Windows 电脑上使用 <code>127.0.0.1</code> 访问。若已有环境变量，请在原配置处更新。</td>
+</tr>
+</tbody>
+</table>
+<h2 id="更新与停用">更新与停用</h2>
+<p><strong>更新</strong>　结束导航，停止网页服务并保存本地修改。更新 MCP 时，<code>vln/</code> 内的源码、文档和地图会一起更新。若依赖已变化，请按之前的设备选项重新运行安装命令。安装过导航环境的用户可在 MCP 根目录检查安装结果。</p>
+<div class="highlight"><pre><span></span><code><span class="n">py</span> <span class="p">-</span><span class="n">3</span><span class="p">.</span><span class="n">10</span> <span class="n">vln</span><span class="p">/</span><span class="n">install</span><span class="p">.</span><span class="n">py</span> <span class="p">-</span><span class="n">-check</span>
+</code></pre></div>
+<p>系统会识别已安装的类型。仅预览地图时跳过检查。最后重启网页服务。</p>
+<p><strong>暂时停用</strong>　在 MCP 根目录的本地 <code>.env</code> 中设置 <code>VLN_ENABLED=0</code>，重启服务。普通无人机按钮仍保留，导航栏和三个导航工具会隐藏。要恢复，移除该设置或改为 <code>1</code> 后重启。</p>
+<p><strong>释放空间</strong>　停止任务和服务后，可按需清理自己创建的 <code>vln/.venv</code> 和下载的 <code>vln/Models</code>。请先检查目录是否为联接或供其他项目共用，并备份自训练模型和 <code>vln/MainLOG</code> 中需要保留的记录。保留 <code>vln/</code> 源码和 <code>vln/map_data/Town10HD.json</code>。如需离线查看预览图，请保留 <code>vln/map_data/cache/</code> 或手动导入的原图。</p>
+<p><a href="../../vln/README.md">返回 VLN 说明</a> · <a href="../../vln/RESOURCES.md">地图、模型和依赖来源</a></p></div>
+</div>
+</div><footer>
+<hr/>
+<div role="contentinfo">
+<!-- Copyright etc -->
+<p>OpenHUTB 版权所有 © 2026</p>
+</div>
+</footer>
+</div>
+</div>
+</section>
+</div>
+<div aria-label="Versions" class="rst-versions" role="note">
+<span class="rst-current-version" data-toggle="rst-current-version">
+<span>
+<a href="https://github.com/OpenHUTB/template" style="color: #fcfcfc">OpenHUTB</a>
+</span>
+</span>
+</div>
+<script src="../../js/jquery-3.6.0.min.js"></script>
+<script>var base_url = "../..";</script>
+<script src="../../js/theme_extra.js"></script>
+<script src="../../js/theme.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.4/MathJax.js?config=TeX-AMS-MML_HTMLorMML"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/raphael/2.2.7/raphael.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/underscore.js/1.8.3/underscore-min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/js-sequence-diagrams/1.0.6/sequence-diagram-min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/flowchart/1.6.5/flowchart.min.js"></script>
+<script src="../../js/umlconvert.js"></script>
+<script src="../../search/main.js"></script>
+<script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+</body>
+</html>

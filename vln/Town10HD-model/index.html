@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+
+<html class="writer-html5" lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="IE=edge" http-equiv="X-UA-Compatible"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<link href="../../img/favicon.ico" rel="shortcut icon"/>
+<title>Town10HD v1 · 14 类专项检测模型 - OpenHUTB 文档模板</title>
+<link href="../../css/theme.css" rel="stylesheet"/>
+<link href="../../css/theme_extra.css" rel="stylesheet"/>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" rel="stylesheet"/>
+<link href="../../extra.css" rel="stylesheet"/>
+<script>
+        // Current page data
+        var mkdocs_page_name = "Town10HD v1 \u00b7 14 \u7c7b\u4e13\u9879\u68c0\u6d4b\u6a21\u578b";
+        var mkdocs_page_input_path = "vln/Town10HD-model.md";
+        var mkdocs_page_url = null;
+      </script>
+<!--[if lt IE 9]>
+      <script src="../../js/html5shiv.min.js"></script>
+    <![endif]-->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+<script>hljs.highlightAll();</script>
+</head>
+<body class="wy-body-for-nav" role="document">
+<div class="wy-grid-for-nav">
+<nav class="wy-nav-side stickynav" data-toggle="wy-nav-shift">
+<div class="wy-side-scroll">
+<div class="wy-side-nav-search">
+<a class="icon icon-home" href="../.."> OpenHUTB 文档模板
+        </a><div role="search">
+<form action="../../search.html" class="wy-form" id="rtd-search-form" method="get">
+<input aria-label="Search docs" name="q" placeholder="搜索文档" title="Type search term here" type="text"/>
+</form>
+</div>
+</div>
+<div aria-label="Navigation menu" class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation">
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../..">首页</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../new-features/">New Features</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../implementation/">实现原理</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../setup/">环境配置</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../scenario/">场景生成</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../new-assets/">新资产与测试方法</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../road/">路网生成</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../carla/">CARLA 执行</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../trajectory/">轨迹合成</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../gallery/">效果展示</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../limits/">实测数据与限制</a>
+</li>
+</ul>
+</div>
+</div>
+</nav>
+<section class="wy-nav-content-wrap" data-toggle="wy-nav-shift">
+<nav aria-label="Mobile navigation menu" class="wy-nav-top" role="navigation">
+<i class="fa fa-bars" data-toggle="wy-nav-top"></i>
+<a href="../..">OpenHUTB 文档模板</a>
+</nav>
+<div class="wy-nav-content">
+<div class="rst-content"><div aria-label="breadcrumbs navigation" role="navigation">
+<ul class="wy-breadcrumbs">
+<li><a aria-label="Docs" class="icon icon-home" href="../.."></a></li>
+<li class="breadcrumb-item active">Town10HD v1 · 14 类专项检测模型</li>
+<li class="wy-breadcrumbs-aside">
+<a href="https://github.com/OpenHUTB/template/edit/master/docs/vln/Town10HD-model.md"> 编辑页面</a>
+</li>
+</ul>
+<hr/>
+</div>
+<div class="document" itemscope="itemscope" itemtype="http://schema.org/Article" role="main">
+<div class="section" itemprop="articleBody">
+<div><h1 id="town10hd-v1--14-类专项检测模型">Town10HD v1 · 14 类专项检测模型</h1>
+<p><a href="https://github.com/MASPV/MCP-VLN/releases/tag/town10hd-v1">下载页</a> · <a href="../../vln/THIRD_PARTY_NOTICES.md">第三方许可</a> · <a href="../../vln/README.md#%E5%9C%B0%E5%9B%BE%E5%92%8C%E6%A8%A1%E5%9E%8B">模型安装</a></p>
+<p><code>town10hd-yolo26n-14class.pt</code> 是 MASPV 基于 Ultralytics 的 <code>yolo26n.pt</code> 在 Town10HD 场景微调的目标检测模型。视觉导航用它提议喷泉、篮球场和栈桥候选，再结合 YOLOE、机载深度和任务条件判断是否接近。地图直达不使用该权重。</p>
+<h2 id="来源与发布">来源与发布</h2>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>记录</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>训练框架</td>
+<td><a href="https://github.com/ultralytics/ultralytics/tree/v8.4.115">Ultralytics 8.4.115</a>，任务为 <code>detect</code></td>
+</tr>
+<tr>
+<td>训练日期</td>
+<td>2026-12-09（检查点记录）</td>
+</tr>
+<tr>
+<td>训练方式</td>
+<td>载入预训练权重，按 14 类标签微调，使用训练输出的 <code>best.pt</code></td>
+</tr>
+<tr>
+<td>发布处理</td>
+<td>清除本机训练路径元数据，保持 14 个类别和 708 个张量不变。发布文件与训练原件的文件摘要不同。</td>
+</tr>
+<tr>
+<td>权重许可</td>
+<td>上游检查点及发布记录标注 AGPL-3.0。参阅<a href="../../vln/licenses/AGPL-3.0.txt">许可原文</a>和 <a href="https://www.ultralytics.com/license">Ultralytics 授权说明</a>。</td>
+</tr>
+</tbody>
+</table>
+<p>发布文件的 SHA-256 为 <code>01fee65912c515f4f55974e96eb5206076fae5abc8cbbc54e47dc228fd141cc7</code>。在 MCP 的 <code>vln/</code> 目录执行以下命令可单独核对默认路径下的文件。</p>
+<div class="highlight"><pre><span></span><code><span class="nb">Get-FileHash</span> <span class="n">-Algorithm</span> <span class="n">SHA256</span> <span class="p">.\</span><span class="n">Models</span><span class="p">\</span><span class="n">town10hd-yolo26n</span><span class="p">-</span><span class="n">14class</span><span class="p">.</span><span class="n">pt</span>
+</code></pre></div>
+<h2 id="数据和局限">数据和局限</h2>
+<p>在 CarlaAir 的 <a href="../../vln/THIRD_PARTY_NOTICES.md#town10hd-%E5%9C%BA%E6%99%AF%E4%B8%8E%E5%9C%B0%E5%9B%BE%E7%BD%B2%E5%90%8D">CARLA Town10HD 场景</a>中同步采集 RGB、实例分割和深度图。根据可见实例、场景组件范围及深度自动生成目标框，并抽查标注。原图分辨率为 1024 × 768。</p>
+<table>
+<thead>
+<tr>
+<th>划分</th>
+<th style="text-align: right;">图像</th>
+<th style="text-align: right;">目标框</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>训练</td>
+<td style="text-align: right;">266</td>
+<td style="text-align: right;">4,863</td>
+</tr>
+<tr>
+<td>验证</td>
+<td style="text-align: right;">85</td>
+<td style="text-align: right;">1,555</td>
+</tr>
+</tbody>
+</table>
+<p>道路样本按采集点分组。训练与验证中的球场、栈桥及选定喷泉来自同一场景实例的不同角度。结果只能描述该场景内的表现，不能推断新地图或实景精度。按类别的检出结果见<a href="../../vln/README.md#town10hd-%E4%B8%93%E9%A1%B9%E6%A3%80%E6%B5%8B">专项检测说明</a>。</p>
+<h2 id="训练参数">训练参数</h2>
+<p>以下命令展示原训练的主要设置。训练上限为 80 轮，记录共 76 轮。仓库未附原始图像、标签和完整训练环境，无法仅凭本页精确复现发布权重。使用自己的合规数据时，请按如下类别顺序在数据目录配置 <code>data.yaml</code>，并将示例路径替换为实际路径。</p>
+<div class="highlight"><pre><span></span><code><span class="nt">train</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">images/train</span>
+<span class="nt">val</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">images/val</span>
+<span class="nt">names</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">building</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">car</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">person</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">truck</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">bus</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">van</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">motorcycle</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">bicycle</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">traffic_light</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">traffic_sign</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">crosswalk</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">fountain</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">basketball_court</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">pier</span><span class="p p-Indicator">]</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><span class="n">yolo</span> <span class="n">detect</span> <span class="n">train</span> <span class="n">model</span><span class="p">=</span><span class="n">yolo26n</span><span class="p">.</span><span class="n">pt</span> <span class="n">data</span><span class="p">=</span><span class="s2">"./data.yaml"</span> <span class="n">pretrained</span><span class="p">=</span><span class="n">True</span> <span class="n">imgsz</span><span class="p">=</span><span class="n">640</span> <span class="n">batch</span><span class="p">=</span><span class="n">8</span> <span class="n">epochs</span><span class="p">=</span><span class="n">80</span> <span class="n">patience</span><span class="p">=</span><span class="n">16</span> <span class="n">optimizer</span><span class="p">=</span><span class="n">AdamW</span> <span class="n">lr0</span><span class="p">=</span><span class="n">0</span><span class="p">.</span><span class="n">0015</span> <span class="n">lrf</span><span class="p">=</span><span class="n">0</span><span class="p">.</span><span class="n">01</span> <span class="n">weight_decay</span><span class="p">=</span><span class="n">0</span><span class="p">.</span><span class="n">0005</span> <span class="n">seed</span><span class="p">=</span><span class="n">42</span> <span class="n">deterministic</span><span class="p">=</span><span class="n">True</span> <span class="n">amp</span><span class="p">=</span><span class="n">True</span> <span class="n">device</span><span class="p">=</span><span class="n">0</span>
+</code></pre></div>
+<p>训练示例使用第一个 CUDA 设备。模型的发布标签 <code>town10hd-v1</code> 仅标识这份专项权重。引用导航软件时请另记实际使用的 Git 提交。</p></div>
+</div>
+</div><footer>
+<hr/>
+<div role="contentinfo">
+<!-- Copyright etc -->
+<p>OpenHUTB 版权所有 © 2026</p>
+</div>
+</footer>
+</div>
+</div>
+</section>
+</div>
+<div aria-label="Versions" class="rst-versions" role="note">
+<span class="rst-current-version" data-toggle="rst-current-version">
+<span>
+<a href="https://github.com/OpenHUTB/template" style="color: #fcfcfc">OpenHUTB</a>
+</span>
+</span>
+</div>
+<script src="../../js/jquery-3.6.0.min.js"></script>
+<script>var base_url = "../..";</script>
+<script src="../../js/theme_extra.js"></script>
+<script src="../../js/theme.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.4/MathJax.js?config=TeX-AMS-MML_HTMLorMML"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/raphael/2.2.7/raphael.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/underscore.js/1.8.3/underscore-min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/js-sequence-diagrams/1.0.6/sequence-diagram-min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/flowchart/1.6.5/flowchart.min.js"></script>
+<script src="../../js/umlconvert.js"></script>
+<script src="../../search/main.js"></script>
+<script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+
+<html class="writer-html5" lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="IE=edge" http-equiv="X-UA-Compatible"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<link href="../../img/favicon.ico" rel="shortcut icon"/>
+<title>本地部署与验收 - OpenHUTB 文档模板</title>
+<link href="../../css/theme.css" rel="stylesheet"/>
+<link href="../../css/theme_extra.css" rel="stylesheet"/>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" rel="stylesheet"/>
+<link href="../../extra.css" rel="stylesheet"/>
+<script>
+        // Current page data
+        var mkdocs_page_name = "\u672c\u5730\u90e8\u7f72\u4e0e\u9a8c\u6536";
+        var mkdocs_page_input_path = "vln/\u90e8\u7f72\u4e0e\u9a8c\u6536.md";
+        var mkdocs_page_url = null;
+      </script>
+<!--[if lt IE 9]>
+      <script src="../../js/html5shiv.min.js"></script>
+    <![endif]-->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+<script>hljs.highlightAll();</script>
+</head>
+<body class="wy-body-for-nav" role="document">
+<div class="wy-grid-for-nav">
+<nav class="wy-nav-side stickynav" data-toggle="wy-nav-shift">
+<div class="wy-side-scroll">
+<div class="wy-side-nav-search">
+<a class="icon icon-home" href="../.."> OpenHUTB 文档模板
+        </a><div role="search">
+<form action="../../search.html" class="wy-form" id="rtd-search-form" method="get">
+<input aria-label="Search docs" name="q" placeholder="搜索文档" title="Type search term here" type="text"/>
+</form>
+</div>
+</div>
+<div aria-label="Navigation menu" class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation">
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../..">首页</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../new-features/">New Features</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../implementation/">实现原理</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../setup/">环境配置</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../scenario/">场景生成</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../new-assets/">新资产与测试方法</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../road/">路网生成</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../carla/">CARLA 执行</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../trajectory/">轨迹合成</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../gallery/">效果展示</a>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../limits/">实测数据与限制</a>
+</li>
+</ul>
+</div>
+</div>
+</nav>
+<section class="wy-nav-content-wrap" data-toggle="wy-nav-shift">
+<nav aria-label="Mobile navigation menu" class="wy-nav-top" role="navigation">
+<i class="fa fa-bars" data-toggle="wy-nav-top"></i>
+<a href="../..">OpenHUTB 文档模板</a>
+</nav>
+<div class="wy-nav-content">
+<div class="rst-content"><div aria-label="breadcrumbs navigation" role="navigation">
+<ul class="wy-breadcrumbs">
+<li><a aria-label="Docs" class="icon icon-home" href="../.."></a></li>
+<li class="breadcrumb-item active">本地部署与验收</li>
+<li class="wy-breadcrumbs-aside">
+<a href="https://github.com/OpenHUTB/template/edit/master/docs/vln/部署与验收.md"> 编辑页面</a>
+</li>
+</ul>
+<hr/>
+</div>
+<div class="document" itemscope="itemscope" itemtype="http://schema.org/Article" role="main">
+<div class="section" itemprop="articleBody">
+<div><h1 id="本地部署与验收">本地部署与验收</h1>
+<p>从<a href="../%E7%94%A8%E6%88%B7%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/">用户手册</a>开始。推理依赖只装入导航环境。启动脚本接受 hutb 下的 CarlaUE4.exe 或打包版的 CarlaUE4/Binaries/Win64/CarlaUE4-Win64-Shipping.exe。</p>
+<h2 id="访问与控制">访问与控制</h2>
+<ul>
+<li>网页安装、修复及密钥设置仅允许本机同源页面。浏览器调用工具与聊天接口时使用同源地址。可信反向代理可在启动前通过 MCP_WEB_HOSTS 添加实际使用的主机名，以逗号分隔。</li>
+<li>无 Origin 的脚本可发送请求头 <code>X-MCP-Client: 1</code>。它用于区分浏览器表单和脚本，不提供身份认证。保留原有局域网和 Docker 访问方式，Web 和 SSE 只应在可信网络使用。</li>
+<li>连接 CARLA 的返回信息显示实际地址。地面操作通常使用 2000。导航 RPC 可使用 3200、22000 或 VLN_CARLA_PORT。车辆实时标注使用 2000 并临时切换同步模式，不能与导航并发。离线标注及打包不需要切换时钟。</li>
+<li>默认日志位于 vln/MainLOG。所有服务可用相同的 VLN_LOG_DIR 绝对路径统一归档。分享前检查任务指令、本地路径和截图。</li>
+</ul>
+<h2 id="导航期间受限的操作">导航期间受限的操作</h2>
+<p>导航任务和下表操作共用无人机控制锁。网页、MCP 和独立 stdio 客户端都应先查询 <code>get_vln_task_status</code>，需要中止时调用 <code>cancel_vln_task</code>，等待任务结束并核实悬停后再操作。巡航应在启动它的服务中停止。</p>
+<table>
+<thead>
+<tr>
+<th>操作</th>
+<th>工具或内部调用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>连接或重连</td>
+<td><code>connect_carla</code>、<code>connect_air</code></td>
+</tr>
+<tr>
+<td>手动起飞、降落、飞往坐标、重置、启动巡航</td>
+<td><code>takeoff_drone</code>、<code>land_drone</code>、<code>fly_drone_to</code>、<code>reset_drone</code>、<code>cruise_drone</code></td>
+</tr>
+<tr>
+<td>清理场景、切换仿真模式</td>
+<td><code>cleanup_scene</code>、<code>switch_sim_mode</code></td>
+</tr>
+<tr>
+<td>加载或切换地图</td>
+<td><code>CarlaClient.load_world</code>、<code>CarlaClient._ensure_map</code>（含需要切图的场景）</td>
+</tr>
+<tr>
+<td>修改同步模式、启动仿真时钟循环</td>
+<td><code>CarlaClient.set_synchronous_mode</code>、<code>CarlaClient.start_tick_loop</code></td>
+</tr>
+<tr>
+<td>运行自定义道路、交通场景、红绿灯演示</td>
+<td><code>run_road_in_carla</code>、<code>run_scenario_in_carla</code>、<code>run_traffic_light_demo</code></td>
+</tr>
+<tr>
+<td>实时采集车辆标注</td>
+<td><code>capture_live_vehicle_bbox_frame</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="取消与异常退出">取消与异常退出</h3>
+<ul>
+<li>工作进程约每 2 秒更新心跳。<code>/vln/state</code> 和任务状态返回 <code>heartbeat_age_s</code>，超过 10 秒时 <code>heartbeat_stale</code> 为真。启动后超过 10 秒没有进度更新且尚未收到第一次心跳时，也会显示异常。连续三次无法连接 AIR 会发起取消。心跳延迟本身不会触发强制终止。</li>
+<li>正常取消会先尝试刹停并确认悬停。工作进程检测到取消约 35 秒仍无结果会尝试自行退出。若它完全卡住，启动它的父进程检测到取消约 40 秒后会用原进程句柄终止该任务。重复取消不会延长时限。</li>
+<li>其他服务可请求取消，但不会依据日志里的 PID 终止进程。请保持发起服务运行。父进程已经退出或被挂起时，独立兜底不可用。若无法确认退出，先检查仿真器和服务状态。</li>
+<li><code>cancel_timeout</code>、<code>worker_exited</code>、<code>simulator_lost</code> 或 <code>hover_stable=false</code> 均不能证明无人机已悬停。即使控制锁已释放，也应在仿真器中核实飞机状态。</li>
+</ul>
+<h2 id="在项目根目录运行测试">在项目根目录运行测试</h2>
+<p>以下 PowerShell 命令假设已安装网页环境和视觉推理环境。各组测试使用独立的 Python。部分集成测试会短暂启动仅供本机访问的测试服务，不启动仿真器。</p>
+<div class="highlight"><pre><span></span><code><span class="nv">$oldPath</span> <span class="p">=</span> <span class="nv">$env:PYTHONPATH</span>
+<span class="nv">$oldEnabled</span> <span class="p">=</span> <span class="nv">$env:VLN_ENABLED</span>
+<span class="k">try</span> <span class="p">{</span>
+    <span class="nv">$env:PYTHONPATH</span> <span class="p">=</span> <span class="p">(</span><span class="nb">Resolve-Path</span> <span class="p">.\</span><span class="n">llm</span><span class="p">).</span><span class="n">Path</span>
+    <span class="nv">$env:VLN_ENABLED</span> <span class="p">=</span> <span class="s1">'1'</span>
+    <span class="p">.\.</span><span class="n">venv</span><span class="p">\</span><span class="n">Scripts</span><span class="p">\</span><span class="n">python</span><span class="p">.</span><span class="n">exe</span> <span class="n">-X</span> <span class="n">utf8</span> <span class="n">-m</span> <span class="n">unittest</span> <span class="n">discover</span> <span class="n">-s</span> <span class="n">llm</span><span class="p">/</span><span class="n">tests</span>
+    <span class="nv">$env:VLN_ENABLED</span> <span class="p">=</span> <span class="s1">'0'</span>
+    <span class="p">.\.</span><span class="n">venv</span><span class="p">\</span><span class="n">Scripts</span><span class="p">\</span><span class="n">python</span><span class="p">.</span><span class="n">exe</span> <span class="n">-X</span> <span class="n">utf8</span> <span class="n">-m</span> <span class="n">unittest</span> <span class="n">discover</span> <span class="n">-s</span> <span class="n">llm</span><span class="p">/</span><span class="n">tests</span>
+<span class="p">}</span> <span class="k">finally</span> <span class="p">{</span>
+    <span class="nv">$env:VLN_ENABLED</span> <span class="p">=</span> <span class="nv">$oldEnabled</span>
+    <span class="nv">$env:PYTHONPATH</span> <span class="p">=</span> <span class="nv">$oldPath</span>
+<span class="p">}</span>
+<span class="nb">Push-Location</span> <span class="n">vln</span>
+<span class="k">try</span> <span class="p">{</span>
+    <span class="p">.\.</span><span class="n">venv</span><span class="p">\</span><span class="n">Scripts</span><span class="p">\</span><span class="n">python</span><span class="p">.</span><span class="n">exe</span> <span class="n">-X</span> <span class="n">utf8</span> <span class="n">-m</span> <span class="n">unittest</span> <span class="n">discover</span> <span class="n">-s</span> <span class="n">tests</span>
+<span class="p">}</span> <span class="k">finally</span> <span class="p">{</span>
+    <span class="nb">Pop-Location</span>
+<span class="p">}</span>
+<span class="p">.\</span><span class="n">install_vln</span><span class="p">.</span><span class="n">bat</span> <span class="p">-</span><span class="n">-check</span>
+</code></pre></div>
+<h2 id="飞行复核">飞行复核</h2>
+<ol>
+<li>先搜索 P11 并检查两张地图，再启动 Town10HD AIR，运行环境检查。</li>
+<li>使用地图直达飞往文化中心正门，随后使用视觉模式寻找文澜喷泉。分别检查地图距离和视觉目标距离，只有 arrived 表示到达。</li>
+<li>导航时尝试实时标注，应返回忙碌提示。取消导航，核对 result.json 中的 cancelled 和 hover_stable。</li>
+<li>重启网页后检查安装记录、导航进度和结果文件。再用未安装视觉依赖的环境复核地图直达。首次自动下载需要在没有 hutb 目录的独立副本中测试，勿覆盖已有模拟器。</li>
+</ol></div>
+</div>
+</div><footer>
+<hr/>
+<div role="contentinfo">
+<!-- Copyright etc -->
+<p>OpenHUTB 版权所有 © 2026</p>
+</div>
+</footer>
+</div>
+</div>
+</section>
+</div>
+<div aria-label="Versions" class="rst-versions" role="note">
+<span class="rst-current-version" data-toggle="rst-current-version">
+<span>
+<a href="https://github.com/OpenHUTB/template" style="color: #fcfcfc">OpenHUTB</a>
+</span>
+</span>
+</div>
+<script src="../../js/jquery-3.6.0.min.js"></script>
+<script>var base_url = "../..";</script>
+<script src="../../js/theme_extra.js"></script>
+<script src="../../js/theme.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.4/MathJax.js?config=TeX-AMS-MML_HTMLorMML"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/raphael/2.2.7/raphael.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/underscore.js/1.8.3/underscore-min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/js-sequence-diagrams/1.0.6/sequence-diagram-min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/flowchart/1.6.5/flowchart.min.js"></script>
+<script src="../../js/umlconvert.js"></script>
+<script src="../../search/main.js"></script>
+<script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+</body>
+</html>

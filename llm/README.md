@@ -207,6 +207,51 @@ async def get_trending_repositories(language: Optional[str] = None,
 
 ## 💬 使用示例
 
+### 车载 RGB 单帧采集
+
+启动 CARLA/HUTB 和 Web 服务（在 llm 目录执行 `python main_ai.py`）。
+用 `list_actors(kind="vehicle")` 找到车辆 ID，替换下面的 31。
+在聊天框输入「采集车辆ID 31 后视 RGB 800x450」即可直接下载 PNG 和 JSON。
+此句式支持前视、后视、左视、右视，省略视角或分辨率时使用默认值，无需模型密钥。
+
+FastMCP 工具 `capture_vehicle_rgb` 和 Web 的 `POST /tool` 共用参数。
+脚本调用 `/tool` 时需设置 `X-MCP-Client: 1` 请求头，或提供与 Web 服务同源的 `Origin`。
+例如用 PowerShell 调用正在运行的 Web 服务：
+
+```powershell
+$body = @{
+    tool = 'capture_vehicle_rgb'
+    args = '{"vehicle_id":31,"width":1280,"height":720,"x":1.25,"z":2.3,"pitch":-7,"fov":85}'
+}
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:3000/tool -Headers @{"X-MCP-Client"="1"} -Body $body
+```
+
+| 参数 | 约束及默认值 |
+| --- | --- |
+| vehicle_id | 必填，已有车辆的正整数 ID |
+| view | front（默认）、rear、left、right |
+| x, y, z | 车体前、右、上偏移量，单位米，各为 −20 到 20，默认 (0, 0, 2) |
+| pitch, yaw, roll | 相对角度，单位度，各为 −180 到 180，默认 (0, 预设方向, 0)，显式 yaw 覆盖 view |
+| width, height | 32–3840 × 32–2160，默认 1280 × 720 |
+| fov | 水平视场角 10–160 度，默认 90 |
+| timeout | 等帧时间大于 0 且不超过 30 秒，默认 5 秒，不含连接、编码和写盘 |
+
+工具复用当前连接，未连接时尝试 localhost:2000。它只临时挂载 RGB 相机，
+不创建车辆、不切图、不修改世界设置。同步模式需要外部控制器推进仿真。
+已有 CARLA 连接时，VLN 导航期间也可采集，不接管导航控制权。
+超时请检查仿真是否推进、是否开启渲染以及车辆是否仍在场。
+
+MCP 返回 frame_id、vehicle_id、png 和 json。后两项是相对于 Web 服务的
+`/download/` 链接。单独启动 MCP 时可从同一工作区的 `llm/output/` 读取同名文件。
+PNG 为无标注的三通道原图。JSON 包含同帧车辆和相机世界位姿、相对安装位姿、
+仿真时间（秒）、尺寸、水平视场角和图片文件名。
+
+实测 HUTB 2.10.1 / Town10HD，移动车辆 31 用上述参数取得帧 13722，
+下载后解码为 1280 × 720 RGB，独立客户端按帧号核对了车辆快照和相机安装位置。
+同车后视聊天指令取得帧 13967（800 × 450）。车辆 ID 和帧号随仿真变化。
+
+### 其他对话示例
+
 启动后，您可以通过AI对话进行交互：
 
 > **用户**: "帮我搜索一些Python机器学习相关的热门项目"

@@ -16,7 +16,8 @@ from fastapi import FastAPI, Form
 from fastapi.responses import HTMLResponse
 import uvicorn
 import aiohttp
-from typing import Optional
+from typing import Annotated, Optional
+from pydantic import Field, TypeAdapter, validate_call
 import carla
 import subprocess
 import os
@@ -57,6 +58,7 @@ from src.utils.logger import app_logger
 from src import sim_process
 from src import vln_bridge as vln
 from src.bounding_box_export import export_fixture_frame, package_annotations, validate_work_paths
+from src import vehicle_rgb
 from src.live_bbox_capture import capture_live_vehicle_bbox_frame as _capture_bbox
 
 # 创建FastMCP实例
@@ -4967,6 +4969,35 @@ try:
 except Exception:
     pass
 
+Offset = Annotated[float, Field(strict=True, ge=-20, le=20)]
+Angle = Annotated[float, Field(strict=True, ge=-180, le=180)]
+
+
+@validate_call(config={"hide_input_in_errors": True})
+async def capture_vehicle_rgb(
+    vehicle_id: Annotated[int, Field(strict=True, gt=0, le=4294967295)],
+    view: vehicle_rgb.View = "front",
+    width: Annotated[int, Field(strict=True, ge=32, le=3840)] = 1280,
+    height: Annotated[int, Field(strict=True, ge=32, le=2160)] = 720,
+    fov: Annotated[float, Field(strict=True, ge=10, le=160)] = 90,
+    timeout: Annotated[float, Field(strict=True, gt=0, le=30)] = 5,
+    x: Offset = 0, y: Offset = 0, z: Offset = 2,
+    pitch: Angle = 0, yaw: Optional[Angle] = None, roll: Angle = 0,
+) -> dict:
+    """采集已有车辆单帧原始 RGB，返回 PNG 和 JSON 下载链接。
+    x/y/z 为车体前/右/上偏移（米），角度和水平 fov 用度，yaw 覆盖 view。
+    timeout 为等帧秒数，同步模式需要外部 tick。
+    """
+    if carla_client.world is None and not await carla_client.connect():
+        raise RuntimeError("无法连接 CARLA，请先启动仿真器")
+    return await asyncio.to_thread(
+        vehicle_rgb.capture, carla_client.world, carla, vehicle_id, view,
+        width, height, fov, timeout, x, y, z, pitch, yaw, roll)
+
+
+mcp.tool()(capture_vehicle_rgb)
+
+
 async def connect_carla_impl(host: str = 'localhost', port: int = 2000) -> str:
     success = await carla_client.connect(host, port)
     if not success:
@@ -9317,6 +9348,10 @@ class FastMCPGitHubAssistant:
         ] 
         self.tools.extend([
             {"type": "function", "function": {
+                "name": "capture_vehicle_rgb",
+                "description": capture_vehicle_rgb.__doc__,
+                "parameters": TypeAdapter(capture_vehicle_rgb.raw_function).json_schema()}},
+            {"type": "function", "function": {
                 "name": "export_vehicle_bbox_frame",
                 "description": "离线导出同帧原始RGB PNG、带框预览PNG和车辆JSON标注",
                 "parameters": {"type": "object", "properties": {
@@ -9440,6 +9475,16 @@ class FastMCPGitHubAssistant:
         app_logger.info(f"📝 参数: {arguments}")
 
         try:
+            if function_name == "capture_vehicle_rgb":
+                try:
+                    data = await capture_vehicle_rgb(**arguments)
+                except Exception as exc:
+                    return {"success": False, "error": html.escape(str(exc))}
+                links = (f'车辆 {data["vehicle_id"]} RGB 帧 {data["frame_id"]} '
+                         f'<a href="{data["png"]}">下载 PNG</a> '
+                         f'<a href="{data["json"]}">下载 JSON</a>')
+                return {"success": True, "data": links}
+
             if function_name == "export_vehicle_bbox_frame":
                 validate_work_paths(arguments["out_dir"], arguments["fixture_path"])
                 result = export_fixture_frame(
@@ -10660,6 +10705,9 @@ class FastMCPGitHubAssistant:
         text = (message or "").strip()
         if not text:
             return None
+        rgb_args = vehicle_rgb.quick_rgb_args(text)
+        if rgb_args:
+            return {"tool": "capture_vehicle_rgb", "args": rgb_args, "label": "车载 RGB"}
         low = text.lower()
         try:
             from text_norm import normalize as _normalize
@@ -10708,7 +10756,7 @@ class FastMCPGitHubAssistant:
                            "switch_sim_mode"}
         # Export tools either work offline or manage their own CARLA connection.
         export_tools = {"export_vehicle_bbox_frame", "package_vehicle_annotations",
-                        "capture_live_vehicle_bbox_frame"}
+                        "capture_live_vehicle_bbox_frame", "capture_vehicle_rgb"}
         if tool != "connect_carla" and tool not in _air_only_tools and tool not in export_tools and tool not in vln.TOOLS:
             healthy = False
             if carla_client.world is not None and getattr(carla_client, "client", None) is not None:
@@ -10763,8 +10811,10 @@ class FastMCPGitHubAssistant:
             }
 
         # 检查是否有生成意图但缺少参数
-        spawn_check = self._check_spawn_intent(user_message)
-        if spawn_check['is_ambiguous']:
+        rgb_request = ("rgb" in user_message.lower() and "车" in user_message
+                       and any(w in user_message for w in ("拍", "采集", "截图", "抓取")))
+        spawn_check = {} if rgb_request else self._check_spawn_intent(user_message)
+        if spawn_check.get('is_ambiguous'):
             prompt = self._generate_spawn_prompt(spawn_check)
             return {
                 "message": self.process_markdown(prompt),
@@ -10773,7 +10823,7 @@ class FastMCPGitHubAssistant:
             }
 
         # 检查是否有视角切换意图
-        view_check = self._check_view_switch_intent(user_message)
+        view_check = {} if rgb_request else self._check_view_switch_intent(user_message)
         if view_check.get('needs_target_selection'):
             # 有多个目标且用户没有指定ID，显示选择列表
             prompt = self._generate_view_selection_prompt(view_check['view_mode'], view_check['targets'])
@@ -10850,46 +10900,47 @@ CARLA仿真功能：
 11. get_traffic_lights - 查看交通灯状态
 12. cleanup_scene - 清理仿真场景
 13. switch_view - 切换视角模式，支持 third_person(第三人称跟随), first_person(第一人称), overhead(俯视/鸟瞰), free(自由视角), bystander(旁观者视角)
-14. start_recording - 开始视频录制，录制当前窗口视角的内容
-15. stop_recording - 停止视频录制
-16. generate_openscenario - 基于已有的 OpenDRIVE 文件生成 OpenSCENARIO 场景文件。当用户提到"场景"、"OpenSCENARIO"、"生成场景"、"仿真场景"时使用。参数：xodr_filename(OpenDRIVE文件名), scenario_name(场景名称), duration(仿真时长秒), vehicle_speed(车辆速度m/s)
-17. scenario_highway_ramp - 高速-进出匝道场景，参数：ramp_type("on"匝道汇入/"off"驶出匝道), vehicle_count(总车辆数，默认4), map_name(可选，推荐Town04)。当用户提到"匝道"、"高速进出匝道"时使用
-18. scenario_lane_merge - 城市-车道合并场景，参数：vehicle_count(默认4), map_name(可选)。当用户提到"车道合并"、"车道减少"、"汇流"时使用
-19. scenario_diverge_merge - 城市-分合流路口场景，参数：vehicle_count(默认4), map_name(可选)。当用户提到"分合流路口"、"分流"时使用
-20. scenario_side_road - 城市-辅路场景，参数：vehicle_count(默认4), map_name(可选)。当用户提到"辅路"、"辅道"时使用
-21. scenario_junction_light - 城市-路口（十字/T型/Y型）及红绿灯场景，参数：junction_shape(any/cross/t/y), vehicle_count(默认4), map_name(可选)
-22. scenario_tunnel - 隧道场景，参数：vehicle_count(默认4), map_name(可选，推荐Town04/Town05)
-23. scenario_roundabout - 环岛场景，参数：vehicle_count(默认5), map_name(可选，推荐Town05)
-24. spawn_pedestrian_pose - 儿童/成人姿态场景（站立/行走/蹲下/躺下/打伞，后三者为硬摆姿态），参数：pedestrian_type(child/pedestrian/elderly/police), pose(stand/walk/crouch/lie/umbrella), count(默认1)
-25. scenario_two_wheeler - 自行车/摩托车-站立/行进/倒地场景，参数：vehicle_type(bicycle/motorcycle), state(stand/move/fallen), count(默认2)
-26. spawn_special_vehicle - 特殊任务车辆（救护车/警车），参数：vehicle_type(ambulance/police), moving(默认true), count(默认1)。自动配送物流车无蓝图
-27. scenario_officer - 特殊群体场景（交警/轮椅/婴儿车），参数：element(traffic_police/wheelchair/stroller), with_companion(默认false)。婴儿车无蓝图
-28. set_lighting - 弱光条件设置（dawn清晨/dusk黄昏/overcast阴天/night夜晚），参数：condition
-29. scenario_backlight - 逆光场景（低角度太阳+对向车开大灯），参数：map_name(可选)
-30. spawn_rollover_vehicle - 翻车车辆（侧翻side/仰翻upside，car/van货车近似），参数：vehicle_type, rollover, map_name(可选)
-31. scenario_lead_vehicle - 前车急刹(brake)/静止(stationary)场景，参数：mode, distance(默认25), map_name(可选)
-32. scenario_cut_in - 危险切入场景，参数：direction(left/right), map_name(可选)
-33. scenario_lead_disappear - 前车消失场景（前车切出露出障碍），参数：map_name(可选)
-34. scenario_crossing_hazard - 路口危险横穿（pedestrian/vehicle/bicycle），参数：crosser, map_name(可选)
-35. scenario_low_overlap - 前方低重叠率行驶目标，参数：offset_ratio(默认0.35), map_name(可选)
-36. scenario_wrong_way - 逆行场景，参数：speed(默认8), map_name(可选)
-37. scenario_unprotected_turn - 路口无保护通行场景，参数：map_name(可选)
-38. run_scenario_in_carla - 在 CARLA 中播放 OpenSCENARIO 场景，参数：template(模板名，默认lead_brake)、xosc_path、xodr_layout、duration、capture_times、map_name(内置地图)
+14. capture_vehicle_rgb - 指定已有车辆 ID 采集单帧原始 RGB，保留 PNG、JSON 下载链接。
+15. start_recording - 开始视频录制，录制当前窗口视角的内容
+16. stop_recording - 停止视频录制
+17. generate_openscenario - 基于已有的 OpenDRIVE 文件生成 OpenSCENARIO 场景文件。当用户提到"场景"、"OpenSCENARIO"、"生成场景"、"仿真场景"时使用。参数：xodr_filename(OpenDRIVE文件名), scenario_name(场景名称), duration(仿真时长秒), vehicle_speed(车辆速度m/s)
+18. scenario_highway_ramp - 高速-进出匝道场景，参数：ramp_type("on"匝道汇入/"off"驶出匝道), vehicle_count(总车辆数，默认4), map_name(可选，推荐Town04)。当用户提到"匝道"、"高速进出匝道"时使用
+19. scenario_lane_merge - 城市-车道合并场景，参数：vehicle_count(默认4), map_name(可选)。当用户提到"车道合并"、"车道减少"、"汇流"时使用
+20. scenario_diverge_merge - 城市-分合流路口场景，参数：vehicle_count(默认4), map_name(可选)。当用户提到"分合流路口"、"分流"时使用
+21. scenario_side_road - 城市-辅路场景，参数：vehicle_count(默认4), map_name(可选)。当用户提到"辅路"、"辅道"时使用
+22. scenario_junction_light - 城市-路口（十字/T型/Y型）及红绿灯场景，参数：junction_shape(any/cross/t/y), vehicle_count(默认4), map_name(可选)
+23. scenario_tunnel - 隧道场景，参数：vehicle_count(默认4), map_name(可选，推荐Town04/Town05)
+24. scenario_roundabout - 环岛场景，参数：vehicle_count(默认5), map_name(可选，推荐Town05)
+25. spawn_pedestrian_pose - 儿童/成人姿态场景（站立/行走/蹲下/躺下/打伞，后三者为硬摆姿态），参数：pedestrian_type(child/pedestrian/elderly/police), pose(stand/walk/crouch/lie/umbrella), count(默认1)
+26. scenario_two_wheeler - 自行车/摩托车-站立/行进/倒地场景，参数：vehicle_type(bicycle/motorcycle), state(stand/move/fallen), count(默认2)
+27. spawn_special_vehicle - 特殊任务车辆（救护车/警车），参数：vehicle_type(ambulance/police), moving(默认true), count(默认1)。自动配送物流车无蓝图
+28. scenario_officer - 特殊群体场景（交警/轮椅/婴儿车），参数：element(traffic_police/wheelchair/stroller), with_companion(默认false)。婴儿车无蓝图
+29. set_lighting - 弱光条件设置（dawn清晨/dusk黄昏/overcast阴天/night夜晚），参数：condition
+30. scenario_backlight - 逆光场景（低角度太阳+对向车开大灯），参数：map_name(可选)
+31. spawn_rollover_vehicle - 翻车车辆（侧翻side/仰翻upside，car/van货车近似），参数：vehicle_type, rollover, map_name(可选)
+32. scenario_lead_vehicle - 前车急刹(brake)/静止(stationary)场景，参数：mode, distance(默认25), map_name(可选)
+33. scenario_cut_in - 危险切入场景，参数：direction(left/right), map_name(可选)
+34. scenario_lead_disappear - 前车消失场景（前车切出露出障碍），参数：map_name(可选)
+35. scenario_crossing_hazard - 路口危险横穿（pedestrian/vehicle/bicycle），参数：crosser, map_name(可选)
+36. scenario_low_overlap - 前方低重叠率行驶目标，参数：offset_ratio(默认0.35), map_name(可选)
+37. scenario_wrong_way - 逆行场景，参数：speed(默认8), map_name(可选)
+38. scenario_unprotected_turn - 路口无保护通行场景，参数：map_name(可选)
+39. run_scenario_in_carla - 在 CARLA 中播放 OpenSCENARIO 场景，参数：template(模板名，默认lead_brake)、xosc_path、xodr_layout、duration、capture_times、map_name(内置地图)
    可播放模板：cut_in/lead_brake/lead_stationary/crossing_hazard/low_overlap/wrong_way/unprotected_turn/junction_light/close_follow/overtake/evasive_swerve/signal_phase
-39. run_traffic_light_demo - 红绿灯相位演示（红灯等待→切绿起步），参数：map_name(默认Town03)、red_hold、duration、capture_times
+40. run_traffic_light_demo - 红绿灯相位演示（红灯等待→切绿起步），参数：map_name(默认Town03)、red_hold、duration、capture_times
 
 AirSim 无人机（空中端）功能：
-38. connect_air - 连接 AirSim 无人机仿真（默认 127.0.0.1:41451）。调用任何无人机工具前必须先连接
-39. get_drone_state - 获取无人机状态：NED 坐标(x北/y东)、离地高度、速度、是否着陆
-40. takeoff_drone - 无人机起飞并升到指定高度，参数：altitude(离地高度米, 默认10), timeout(默认20秒)
-41. land_drone - 无人机降落，参数：timeout(默认20秒)
-42. fly_drone_to - 飞到指定点，参数：x(北向米), y(东向米), altitude(离地高度米, 默认30), speed(默认5m/s), timeout(默认30秒)
-43. capture_drone_image - 机载相机截图，参数：camera(默认"0"), file_name(留空自动命名)，保存到 llm/output/air
-44. reset_drone - 重置无人机到初始位置并重新解锁
-45. cruise_drone - 沿固定航点巡航（全程同一高度），参数：waypoints(如"0,0;20,0;20,20"，留空=当前位置正方形20*20米), altitude(默认10), speed(默认6), loops(默认1，0=无限)
-46. stop_cruise - 停止巡航并悬停
-47. get_cruise_status - 查询巡航进度（第几圈、第几个航点、当前位置）
-48. switch_sim_mode - 切换小车/无人机模式，参数：mode(car 或 air)。会重启模拟器进程（约 60-90 秒）并清空场景
+41. connect_air - 连接 AirSim 无人机仿真（默认 127.0.0.1:41451）。调用任何无人机工具前必须先连接
+42. get_drone_state - 获取无人机状态：NED 坐标(x北/y东)、离地高度、速度、是否着陆
+43. takeoff_drone - 无人机起飞并升到指定高度，参数：altitude(离地高度米, 默认10), timeout(默认20秒)
+44. land_drone - 无人机降落，参数：timeout(默认20秒)
+45. fly_drone_to - 飞到指定点，参数：x(北向米), y(东向米), altitude(离地高度米, 默认30), speed(默认5m/s), timeout(默认30秒)
+46. capture_drone_image - 机载相机截图，参数：camera(默认"0"), file_name(留空自动命名)，保存到 llm/output/air
+47. reset_drone - 重置无人机到初始位置并重新解锁
+48. cruise_drone - 沿固定航点巡航（全程同一高度），参数：waypoints(如"0,0;20,0;20,20"，留空=当前位置正方形20*20米), altitude(默认10), speed(默认6), loops(默认1，0=无限)
+49. stop_cruise - 停止巡航并悬停
+50. get_cruise_status - 查询巡航进度（第几圈、第几个航点、当前位置）
+51. switch_sim_mode - 切换小车/无人机模式，参数：mode(car 或 air)。会重启模拟器进程（约 60-90 秒）并清空场景
 
 模式切换规则：
 - 用户说"切换到小车"、"改成小车模式"时，调用 switch_sim_mode(mode="car")
@@ -11074,9 +11125,18 @@ CARLA相关：
         if tool_calls:
             app_logger.info(f"🔧 检测到 {len(tool_calls)} 个FastMCP工具调用")
 
+            rgb_links = []
+
+            async def execute_chat_tool(call):
+                result = await self.execute_fastmcp_tool_call(call)
+                if (call["function"]["name"] == "capture_vehicle_rgb"
+                        and result.get("success")):
+                    rgb_links.append(result["data"])
+                return result
+
             for tool_call in tool_calls:
                 app_logger.info(f"🔨 执行FastMCP工具: {tool_call['function']['name']}")
-                tool_result = await self.execute_fastmcp_tool_call(tool_call)
+                tool_result = await execute_chat_tool(tool_call)
                 app_logger.info(f"✅ FastMCP工具执行完成，结果长度: {len(str(tool_result))}")
 
                 # 添加工具结果到消息历史
@@ -11100,7 +11160,7 @@ CARLA相关：
                         app_logger.info(f"🔁 第{_round + 2}轮工具调用: {len(nxt)} 个")
                         for tc in nxt:
                             all_calls.append(tc)
-                            tool_result = await self.execute_fastmcp_tool_call(tc)
+                            tool_result = await execute_chat_tool(tc)
                             messages.append({
                                 "role": "tool",
                                 "tool_call_id": tc["id"],
@@ -11124,14 +11184,16 @@ CARLA相关：
                             json.dumps(tool_result, ensure_ascii=False, indent=1)[:1500] + "\n```"
 
                 return {
-                    "message": self.process_markdown(final_message),
+                    "message": self.process_markdown(final_message) + "".join(
+                        "<br>" + link for link in rgb_links if link not in final_message),
                     "tool_calls": all_calls,
                     "conversation": messages
                 }
             except Exception as e:
                 app_logger.error(f"❌ 生成最终回答时出错: {str(e)}")
                 return {
-                    "message": f"FastMCP工具调用成功，但生成最终回答时出错: {str(e)}",
+                    "message": "<br>".join(rgb_links) or
+                               f"FastMCP工具调用成功，但生成最终回答时出错: {str(e)}",
                     "tool_calls": tool_calls,
                     "conversation": messages
                 }
@@ -11157,8 +11219,11 @@ from pathlib import Path
 @app.get("/download/{filename}")
 async def download_file(filename: str):
     """下载生成的文件"""
-    file_path = Path(__file__).parent / "output" / filename
-    if file_path.exists():
+    base = vehicle_rgb.OUTPUT
+    file_path = base / filename
+    if (filename == Path(filename).name and not any(c in filename for c in "/\\:")
+            and base.resolve() == base and file_path.resolve() == file_path
+            and file_path.is_file()):
         return FileResponse(
             path=file_path,
             filename=filename,
